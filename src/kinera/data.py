@@ -246,6 +246,9 @@ def split_words(words, n_train=1000, n_val=1000, seed=42):
     iguais). O split antigo fazia o contrário — treino primeiro e
     val a seguir — e cada `n_train` gerava um val diferente.
     """
+    if n_train <= 0 or n_val <= 0:
+        raise ValueError(
+            f"n_train ({n_train}) e n_val ({n_val}) têm de ser > 0")
     if n_train + n_val > len(words):
         raise ValueError(
             f"n_train ({n_train}) + n_val ({n_val}) > palavras "

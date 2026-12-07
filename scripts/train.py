@@ -92,6 +92,8 @@ def main(argv=None):
     # Ponto 7: o resume repõe o Adam e o RNG do checkpoint, para
     # continuar exatamente onde o treino parou. Sem estado guardado
     # (checkpoint v1), o Adam e o RNG recomeçam do zero, como antes.
+    # O lr guardado no estado do Adam MANDA: se --lr for diferente
+    # do lr do checkpoint, o resume usa o lr guardado e avisa.
     optimizer = nn.Adam(model.params(), lr=args.lr)
     rng = np.random.default_rng(args.seed)
     if state.get("optimizer_state") is not None:
@@ -101,7 +103,18 @@ def main(argv=None):
             print(f"ERRO: estado do Adam no checkpoint inválido: {exc}",
                   file=sys.stderr)
             return 1
-        print(f"Adam restaurado do checkpoint (passo {optimizer.t})")
+        print(f"Adam restaurado do checkpoint (passo {optimizer.t}, "
+              f"lr {optimizer.lr})")
+        if optimizer.lr != args.lr:
+            print(f"AVISO: --lr {args.lr} ignorado — o checkpoint "
+                  f"guardou lr {optimizer.lr}; o resume usa o lr "
+                  f"guardado.", file=sys.stderr)
+    if state.get("batch_size") is not None \
+            and state["batch_size"] != args.batch_size:
+        print(f"AVISO: o checkpoint foi treinado com batch_size "
+              f"{state['batch_size']}, esta corrida usa "
+              f"{args.batch_size}; a ordem dos lotes muda e o resume "
+              f"deixa de ser exato.", file=sys.stderr)
     if state.get("rng_state") is not None:
         try:
             rng = nn.restore_rng(state["rng_state"])
@@ -123,7 +136,8 @@ def main(argv=None):
     after = evaluate(model, val)
     samples_after = _samples(model, char_vocab, syl_vocab)
 
-    state = {"epochs_done": start_epoch + args.epochs, "history": history}
+    state = {"epochs_done": start_epoch + args.epochs, "history": history,
+             "lr": optimizer.lr, "batch_size": args.batch_size}
     if args.save:
         save_checkpoint(model, char_vocab, syl_vocab, args.save,
                         training_state=state,

@@ -346,13 +346,19 @@ def train_epoch(model, seqs, batch_size, optimizer, rng,
     return {k: v / n_batches for k, v in totals.items()}
 
 
-def evaluate(model, seqs, batch_size=256):
+def evaluate(model, seqs, batch_size=256, weights=(1.0, 0.7, 0.3)):
+    """Avaliação com os MESMOS pesos da loss do treino (antes a
+    validação usava sempre o default (1.0, 0.7, 0.3), mesmo quando o
+    treino corria com outro --syl-weight — train loss e val loss
+    deixavam de ser o mesmo objetivo). O default mantém o
+    comportamento antigo para quem não passa pesos."""
     totals, n_batches = {}, 0
     for i in range(0, len(seqs), batch_size):
         batch = collate(seqs[i:i + batch_size])
         model._cache["mask"] = batch["mask"]
         logits = model.forward(batch["x_in"], batch["x_syl"])
-        _, losses, _ = model.loss_and_grad(logits, batch, batch["mask"])
+        _, losses, _ = model.loss_and_grad(logits, batch, batch["mask"],
+                                           weights=weights)
         for k, v in losses.items():
             totals[k] = totals.get(k, 0.0) + v
         n_batches += 1
@@ -374,7 +380,7 @@ def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
     for epoch in range(start_epoch, start_epoch + epochs):
         tr = train_epoch(model, train, batch_size, optimizer, rng,
                          weights=weights)
-        va = evaluate(model, val)
+        va = evaluate(model, val, weights=weights)
         row = {"epoch": epoch + 1, **{f"train_{k}": v for k, v in tr.items()},
                **{f"val_{k}": v for k, v in va.items()}}
         history.append(row)
@@ -398,6 +404,10 @@ def generate_rnn(model, char_vocab, syl_vocab, seed_text="", max_len=20,
     a semente. A sílaba é acompanhada com o head de boundary, como em
     generate.py — o modelo decide onde a sílaba acaba.
 
+    O primeiro char gerado sai dos logits do ÚLTIMO passo do
+    aquecimento: o último char da semente é alimentado uma só vez
+    (antes, o loop alimentava-o de novo e ele pesava duas vezes).
+
     temperature <= 0 é ganancioso (argmax). top_k limita a amostragem
     às k letras mais prováveis de cada passo (None = sem limite); com
     top_k=1 a saída é igual à gananciosa. Os defaults (1.0, None)
@@ -411,24 +421,28 @@ def generate_rnn(model, char_vocab, syl_vocab, seed_text="", max_len=20,
     h = np.zeros(model.hidden)
     last_syl = PAD_SYL
     current_syl_chars = []
-    # Aquecer: alimentar BOS + chars da semente.
+    # Aquecer: alimentar BOS + chars da semente. O ÚLTIMO passo do
+    # aquecimento já produz os logits que prevêem o primeiro char
+    # gerado — não se alimenta o último char outra vez. Antes, o
+    # loop de geração fazia model.step() de novo com feed[-1], e o
+    # último char da semente pesava duas vezes no estado escondido.
     feed = [char_to_id[BOS]] + [char_to_id[c] for c in seed_text.lower()
                                 if c in char_to_id]
+    logits_c = logits_b = None
     for cid in feed:
-        h, _, _, _ = model.step(
+        h, logits_c, _, logits_b = model.step(
             h, cid, syl_to_id.get(last_syl, syl_to_id[UNK_SYL]))
     out = []
-    last_char = feed[-1]
     unk_char_id = char_to_id.get(UNK_CHAR)
     for _ in range(max_len):
-        h, logits_c, _, logits_b = model.step(
-            h, last_char, syl_to_id.get(last_syl, syl_to_id[UNK_SYL]))
-        # Nunca emitir <unk> como char gerado (PR #4, mesma regra do
-        # generate.py do feedforward).
-        logits_c = logits_c.copy()
+        # Os logits em mãos (do aquecimento, e depois do passo com o
+        # char gerado anterior) prevêem o próximo char; a boundary
+        # DESSES MESMOS logits decide a fronteira depois desse char
+        # — o par logits_c/logits_b nunca se separa.
+        logits = logits_c.copy()
         if unk_char_id is not None:
-            logits_c[unk_char_id] = -np.inf
-        probs = np.exp(logits_c - logits_c.max())
+            logits[unk_char_id] = -np.inf
+        probs = np.exp(logits - logits.max())
         probs = probs / probs.sum()
         if temperature <= 0:
             nxt = int(probs.argmax())
@@ -455,7 +469,11 @@ def generate_rnn(model, char_vocab, syl_vocab, seed_text="", max_len=20,
             if last_syl not in syl_to_id:
                 last_syl = UNK_SYL
             current_syl_chars = []
-        last_char = nxt
+        # Avançar o estado com o char gerado, para os logits do
+        # próximo passo (com a sílaba já atualizada pela fronteira).
+        if len(out) < max_len:
+            h, logits_c, _, logits_b = model.step(
+                h, nxt, syl_to_id.get(last_syl, syl_to_id[UNK_SYL]))
     return "".join(out)
 
 

@@ -159,16 +159,25 @@ class Adam:
             g[:] = 0.0
 
     def state_dict(self):
-        """Estado do otimizador, serializável em JSON: passo t e as
-        estimativas m/v por parâmetro, na ordem de params()."""
+        """Estado do otimizador, serializável em JSON: passo t, as
+        estimativas m/v por parâmetro, na ordem de params(), e os
+        hiperparâmetros (lr, betas, eps) — sem eles o resume usava o
+        --lr da linha de comandos e deixava de ser uma retomada
+        exata quando o lr mudava."""
         return {"t": int(self.t),
+                "lr": float(self.lr),
+                "beta1": float(self.beta1),
+                "beta2": float(self.beta2),
+                "eps": float(self.eps),
                 "m": [a.tolist() for a in self.m],
                 "v": [a.tolist() for a in self.v]}
 
     def load_state_dict(self, state):
-        """Repõe o estado guardado por state_dict(). Levanta
-        ValueError se o estado não bater com estes parâmetros
-        (nº de parâmetros ou shapes diferentes)."""
+        """Repõe o estado guardado por state_dict(), incluindo o lr
+        (e betas/eps) quando o checkpoint os traz — checkpoints
+        antigos, sem esses campos, mantêm o lr atual, como antes.
+        Levanta ValueError se o estado não bater com estes
+        parâmetros (nº de parâmetros, shapes ou lr inválido)."""
         if not isinstance(state, dict):
             raise ValueError("estado do Adam inválido: não é um dict")
         m = state.get("m")
@@ -181,6 +190,22 @@ class Adam:
             raise ValueError(
                 "estado do Adam inválido: nº de parâmetros ou passo "
                 "não batem com o otimizador")
+        lr = state.get("lr")
+        if lr is not None:
+            if (not isinstance(lr, (int, float)) or isinstance(lr, bool)
+                    or lr <= 0):
+                raise ValueError(
+                    f"estado do Adam inválido: lr {lr!r} não é positivo")
+            self.lr = float(lr)
+        for name in ("beta1", "beta2", "eps"):
+            val = state.get(name)
+            if val is not None:
+                if (not isinstance(val, (int, float))
+                        or isinstance(val, bool) or val <= 0
+                        or (name != "eps" and val >= 1)):
+                    raise ValueError(
+                        f"estado do Adam inválido: {name} {val!r}")
+                setattr(self, name, float(val))
         for i, (p, _) in enumerate(self.params):
             ma = np.array(m[i], dtype=float)
             va = np.array(v[i], dtype=float)

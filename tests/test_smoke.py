@@ -516,3 +516,119 @@ def test_adam_state_exact_resume(tmp_path):
     bad["m"] = bad["m"][:-1]
     with pytest.raises(ValueError):
         nn.Adam(model_c.params(), lr=0.02).load_state_dict(bad)
+
+
+def test_rnn_generation_uses_last_warmup_logits():
+    """Revisão PR #2 (P1): a geração não alimenta o último char da
+    semente duas vezes. O primeiro char gerado (ganancioso) tem de
+    ser o argmax dos logits do ÚLTIMO passo do aquecimento, e o nº
+    de model.step() tem de ser len(feed) + chars gerados (menos 1
+    quando a saída chega a max_len sem <eos>)."""
+    from kinera.data import BOS, EOS, PAD_SYL, UNK_CHAR, UNK_SYL
+    from kinera.rnn import RNNModel, generate_rnn
+
+    words = list(FALLBACK_WORDS[:12])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=50)
+    for model_seed, prompt in ((SEED, "ca"), (SEED + 1, "co"),
+                               (SEED + 2, "por"), (SEED + 3, "")):
+        model = RNNModel(len(cv), len(sv), d=16, hidden=32,
+                         seed=model_seed)
+        # Aquecimento manual: BOS + chars da semente.
+        h = np.zeros(model.hidden)
+        feed = [c2i[BOS]] + [c2i[c] for c in prompt.lower() if c in c2i]
+        logits_c = None
+        for cid in feed:
+            h, logits_c, _, _ = model.step(
+                h, cid, s2i.get(PAD_SYL, s2i[UNK_SYL]))
+        masked = logits_c.copy()
+        if UNK_CHAR in c2i:
+            masked[c2i[UNK_CHAR]] = -np.inf
+        expected_first = cv[int(masked.argmax())]
+        out = generate_rnn(model, cv, sv, seed_text=prompt, max_len=12,
+                           temperature=0, seed=SEED)
+        if expected_first == EOS:
+            assert out == ""
+        else:
+            assert out, f"geração vazia para prompt {prompt!r}"
+            assert out[0] == expected_first, (
+                f"primeiro char {out[0]!r} != argmax do aquecimento "
+                f"{expected_first!r} (prompt {prompt!r})")
+        # Contagem de passos: o último char só é alimentado uma vez.
+        calls = {"n": 0}
+        orig_step = model.step
+
+        def counting_step(*a, **kw):
+            calls["n"] += 1
+            return orig_step(*a, **kw)
+
+        model.step = counting_step
+        try:
+            out2 = generate_rnn(model, cv, sv, seed_text=prompt,
+                                max_len=12, temperature=0, seed=SEED)
+        finally:
+            model.step = orig_step
+        assert out2 == out
+        if len(out) < 12:  # parou em <eos>: um passo por char gerado
+            assert calls["n"] == len(feed) + len(out)
+        else:  # chegou a max_len: o último char não precisa de passo
+            assert calls["n"] == len(feed) + len(out) - 1
+
+
+def test_adam_state_restores_lr():
+    """Revisão PR #2 (P2): o estado do Adam guarda e repõe o lr.
+    Um estado antigo, sem lr, mantém o lr atual; lr inválido é
+    rejeitado."""
+    from kinera import nn
+    from kinera.rnn import RNNModel
+
+    words = list(FALLBACK_WORDS[:6])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=50)
+    model = RNNModel(len(cv), len(sv), d=8, hidden=6, seed=SEED)
+    opt = nn.Adam(model.params(), lr=0.02)
+    opt.step()
+    state = opt.state_dict()
+    assert state["lr"] == 0.02
+    assert state["t"] == 1
+    opt2 = nn.Adam(model.params(), lr=0.05)
+    opt2.load_state_dict(state)
+    assert opt2.lr == 0.02
+    assert opt2.t == 1
+    # Estado antigo, sem lr: mantém o lr atual.
+    old = {k: v for k, v in state.items() if k != "lr"}
+    opt3 = nn.Adam(model.params(), lr=0.05)
+    opt3.load_state_dict(old)
+    assert opt3.lr == 0.05
+    # lr inválido é rejeitado.
+    bad = dict(state, lr=0.0)
+    with pytest.raises(ValueError):
+        nn.Adam(model.params(), lr=0.05).load_state_dict(bad)
+
+
+def test_rnn_evaluate_uses_given_weights():
+    """Revisão PR #2 (P2): evaluate() mede a loss total com os pesos
+    passados — o mesmo objetivo do treino. char_loss/char_acc não
+    mudam com os pesos."""
+    from kinera.rnn import RNNModel, build_rnn_sequences, evaluate
+
+    words = list(FALLBACK_WORDS[:12])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=50)
+    seqs = build_rnn_sequences(words, c2i, s2i)
+    model = RNNModel(len(cv), len(sv), d=16, hidden=32, seed=SEED)
+    a = evaluate(model, seqs, weights=(1.0, 0.7, 0.3))
+    b = evaluate(model, seqs, weights=(1.0, 0.3, 0.3))
+    assert a["char_loss"] == b["char_loss"]
+    assert a["char_acc"] == b["char_acc"]
+    for res, w in ((a, (1.0, 0.7, 0.3)), (b, (1.0, 0.3, 0.3))):
+        expect = (w[0] * res["char_loss"] + w[1] * res["syl_loss"]
+                  + w[2] * res["bound_loss"])
+        assert abs(res["loss"] - expect) < 1e-9
+    assert a["loss"] != b["loss"]  # os pesos mudam mesmo a loss total
+
+
+def test_split_words_rejects_nonpositive():
+    """Revisão PR #2: split_words rejeita n_train/n_val <= 0, em vez
+    de produzir splits inesperados."""
+    words = list(FALLBACK_WORDS[:20])
+    for n_train, n_val in ((0, 10), (10, 0), (-1, 10), (10, -1)):
+        with pytest.raises(ValueError):
+            split_words(words, n_train=n_train, n_val=n_val, seed=42)

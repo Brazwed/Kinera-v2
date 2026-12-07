@@ -152,7 +152,9 @@ def main(argv=None):
         start_epoch = 0
     # Ponto 7: o resume repõe o Adam e o RNG do checkpoint, para
     # continuar exatamente onde o treino parou (sem estado guardado,
-    # checkpoint v1, recomeçam do zero, como antes).
+    # checkpoint v1, recomeçam do zero, como antes). O lr guardado
+    # no estado do Adam MANDA: se --lr for diferente do lr do
+    # checkpoint, o resume usa o lr guardado e avisa.
     optimizer = nn.Adam(model.params(), lr=args.lr)
     rng = np.random.default_rng(args.train_seed)
     if state.get("optimizer_state") is not None:
@@ -162,7 +164,25 @@ def main(argv=None):
             print(f"ERRO: estado do Adam no checkpoint inválido: {exc}",
                   file=sys.stderr)
             return 1
-        print(f"Adam restaurado do checkpoint (passo {optimizer.t})")
+        print(f"Adam restaurado do checkpoint (passo {optimizer.t}, "
+              f"lr {optimizer.lr})")
+        if optimizer.lr != args.lr:
+            print(f"AVISO: --lr {args.lr} ignorado — o checkpoint "
+                  f"guardou lr {optimizer.lr}; o resume usa o lr "
+                  f"guardado.", file=sys.stderr)
+    if state.get("batch_size") is not None \
+            and state["batch_size"] != args.batch_size:
+        print(f"AVISO: o checkpoint foi treinado com batch_size "
+              f"{state['batch_size']}, esta corrida usa "
+              f"{args.batch_size}; a ordem dos lotes muda e o resume "
+              f"deixa de ser exato.", file=sys.stderr)
+    weights = (1.0, 0.7, 0.3)
+    if state.get("weights") is not None \
+            and tuple(state["weights"]) != weights:
+        print(f"AVISO: o checkpoint foi treinado com pesos "
+              f"{tuple(state['weights'])}, esta corrida usa {weights}; "
+              f"a loss de validação é medida com os pesos atuais.",
+              file=sys.stderr)
     if state.get("rng_state") is not None:
         try:
             rng = nn.restore_rng(state["rng_state"])
@@ -174,7 +194,7 @@ def main(argv=None):
     print(f"Modelo: {model.n_params} parâmetros (hidden {args.hidden}, "
           f"d {args.d})")
 
-    before = evaluate(model, val)
+    before = evaluate(model, val, weights=weights)
     samples_before = _samples(model, char_vocab, syl_vocab,
                              temperature=args.temperature, top_k=args.top_k)
     print(f"Antes: val loss={before['loss']:.4f} "
@@ -184,15 +204,18 @@ def main(argv=None):
     t0 = time.time()
     history = train_model(model, train, val, epochs=args.epochs,
                           batch_size=args.batch_size, lr=args.lr,
-                          seed=args.train_seed, optimizer=optimizer,
-                          rng=rng, start_epoch=start_epoch)
+                          seed=args.train_seed, weights=weights,
+                          optimizer=optimizer, rng=rng,
+                          start_epoch=start_epoch)
     elapsed = time.time() - t0
-    after = evaluate(model, val)
+    after = evaluate(model, val, weights=weights)
     samples_after = _samples(model, char_vocab, syl_vocab,
                             temperature=args.temperature, top_k=args.top_k)
     print(f"Tempo de treino: {elapsed:.0f}s")
 
-    state = {"epochs_done": start_epoch + args.epochs, "history": history}
+    state = {"epochs_done": start_epoch + args.epochs, "history": history,
+             "lr": optimizer.lr, "batch_size": args.batch_size,
+             "weights": list(weights)}
     if args.save:
         save_checkpoint(model, char_vocab, syl_vocab, args.save,
                         training_state=state,
