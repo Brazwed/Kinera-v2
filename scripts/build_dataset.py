@@ -5,7 +5,9 @@ Saída: data/processed/dataset.json com vocabs + exemplos.
 
 Por omissão: 1.000 palavras de treino + 1.000 de validação, seed 42,
 como no projeto anterior. O vocabulário de sílaba fica com as 800
-mais frequentes.
+mais frequentes. A validação é FIXA: são sempre as primeiras 1.000
+palavras do embaralhamento (seed 42), qualquer que seja --n-train,
+para os runs serem comparáveis no mesmo val (ver split_words).
 
 Com --fallback (só para o primeiro teste, sem o CSV): usa a amostra
 de palavras embutida em src/kinera/data.py, com 100 de treino e 100

@@ -6,6 +6,8 @@
 - test_checkpoint_roundtrip: guardar/carregar devolve os mesmos pesos
   e a mesma geração; ficheiro corrompido é rejeitado
 - test_deterministic_seed: mesma seed, mesmo treino -> mesmos pesos
+- test_syllable_token_encoding / test_syllable_token_learns: o
+  experimento sílaba-como-token (codificação e aprendizagem mínima)
 
 Correr com: python -m pytest tests/ -v
 """
@@ -25,9 +27,17 @@ from kinera.data import (
     build_vocabs,
     encode_word,
     parse_syllables,
+    split_words,
 )
 from kinera.generate import generate
 from kinera.model import HybridModel
+from kinera.syllable_token import (
+    EOS_SYL,
+    SyllableTokenModel,
+    build_syllable_examples,
+    encode_syllable_words,
+    generate_syllables,
+)
 from kinera.train import evaluate, train_model
 
 SEED = 123
@@ -125,3 +135,64 @@ def test_deterministic_seed():
         models.append(m)
     for a, b in zip(models[0].get_params(), models[1].get_params()):
         assert np.allclose(a, b)
+
+
+def test_syllable_token_encoding():
+    """Sílaba como token: 'casa' -> prever ca, sa, <eos>."""
+    _, _, sv, s2i = build_vocabs([("casa", ["ca", "sa"])], max_syl=50)
+    token_vocab = list(sv) + [EOS_SYL]
+    eos_id = len(sv)
+    x, y = encode_syllable_words([("casa", ["ca", "sa"])], s2i,
+                                 ctx_syl=3, eos_id=eos_id)
+    assert x.shape == (3, 3) and y.shape == (3,)
+    assert token_vocab[y[0]] == "ca"
+    assert token_vocab[y[1]] == "sa"
+    assert token_vocab[y[2]] == EOS_SYL
+    # 1.ª posição: contexto só <pad>; 3.ª: ["ca", "sa"] + <pad>.
+    assert list(x[0]) == [s2i["<pad>"]] * 3
+    assert list(x[2]) == [s2i["<pad>"], s2i["ca"], s2i["sa"]]
+
+
+def test_syllable_token_learns():
+    """O modelo de sílaba-token tem que baixar a loss num conjunto mini."""
+    from kinera.syllable_token import evaluate as syl_evaluate
+    from kinera.syllable_token import train_model as syl_train_model
+
+    words = list(FALLBACK_WORDS[:20])
+    _, _, sv, s2i = build_vocabs(words, max_syl=200)
+    token_vocab = list(sv) + [EOS_SYL]
+    ex = build_syllable_examples(words, s2i, ctx_syl=3, eos_id=len(sv))
+    model = SyllableTokenModel(len(token_vocab), d=16, hidden=32,
+                               ctx_syl=3, seed=SEED)
+    before = syl_evaluate(model, ex)["syl_loss"]
+    syl_train_model(model, ex, ex, epochs=10, batch_size=32, lr=0.02,
+                    seed=SEED, verbose=False)
+    after = syl_evaluate(model, ex)["syl_loss"]
+    assert after < before * 0.7, f"loss não caiu: {before:.3f} -> {after:.3f}"
+    # Geração greedy a partir de "ca" devolve sílabas do vocab.
+    gen = generate_syllables(model, token_vocab, prompt_syls=["ca"],
+                             max_syl=4, temperature=0, seed=SEED)
+    assert all(s in token_vocab for s in gen)
+
+
+def test_fixed_validation_split():
+    """A validação é fixa: mudar n_train não muda o val.
+
+    Regressão da issue #1: o split antigo punha o treino primeiro e
+    o val a seguir, por isso cada n_train gerava um val diferente.
+    """
+    words = [(f"palavra{i:03d}", (f"pa", f"lavra{i:03d}"))
+             for i in range(100)]
+    train10, val10 = split_words(words, n_train=10, n_val=20, seed=42)
+    train30, val30 = split_words(words, n_train=30, n_val=20, seed=42)
+    train50, val50 = split_words(words, n_train=50, n_val=20, seed=42)
+    # Mesmo val, qualquer que seja o n_train.
+    assert val10 == val30 == val50
+    assert len(val10) == 20
+    # O treino cresce com n_train e nunca se sobrepõe ao val.
+    assert len(train10) == 10 and len(train30) == 30 and len(train50) == 50
+    assert not (set(train50) & set(val50))
+    # Determinístico: repetir a chamada devolve o mesmo split.
+    assert split_words(words, n_train=30, n_val=20, seed=42) == (train30, val30)
+    # Seed diferente muda o split (a seed continua a ter efeito).
+    assert split_words(words, n_train=30, n_val=20, seed=7)[1] != val30

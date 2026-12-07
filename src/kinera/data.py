@@ -221,11 +221,24 @@ def build_examples(words, char_to_id, syl_to_id, ctx=4):
 
 
 def split_words(words, n_train=1000, n_val=1000, seed=42):
-    """Embaralha com seed fixa e separa treino/validação."""
+    """Embaralha com seed fixa e separa treino/validação.
+
+    A validação é FIXA: são sempre as primeiras `n_val` palavras do
+    embaralhamento, qualquer que seja `n_train`. O treino vem a seguir,
+    de `n_val` até `n_val + n_train`. Assim, mudar o tamanho do treino
+    (1k -> 5k -> 10k) nunca muda o conjunto de validação, e os runs
+    passam a ser comparáveis no mesmo val (seed e lista de palavras
+    iguais). O split antigo fazia o contrário — treino primeiro e
+    val a seguir — e cada `n_train` gerava um val diferente.
+    """
+    if n_train + n_val > len(words):
+        raise ValueError(
+            f"n_train ({n_train}) + n_val ({n_val}) > palavras "
+            f"disponíveis ({len(words)})")
     rng = np.random.default_rng(seed)
     idx = rng.permutation(len(words))
     shuffled = [words[i] for i in idx]
-    return shuffled[:n_train], shuffled[n_train:n_train + n_val]
+    return shuffled[n_val:n_val + n_train], shuffled[:n_val]
 
 
 def save_processed(path, char_vocab, syl_vocab, train, val, ctx):
