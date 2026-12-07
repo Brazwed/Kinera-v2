@@ -71,10 +71,25 @@ def main(argv=None):
         return 1
     words = load_words(RAW_CSV)
     print(f"Palavras únicas carregadas: {len(words)}")
-    char_vocab, char_to_id, syl_vocab, syl_to_id = build_vocabs(words)
     n_train = args.n_train or (len(words) - args.n_val)
+    # Split PRIMEIRO, vocab SÓ do treino (issue #3 / PR #4): a
+    # validação não deve influenciar as classes de char/sílaba nem o
+    # corte das 800 sílabas mais frequentes.
     train_words, val_words = split_words(words, n_train, args.n_val,
                                          args.seed)
+    char_vocab, char_to_id, syl_vocab, syl_to_id = build_vocabs(
+        train_words)
+    val_char_unk = sum(1 for w, _ in val_words for ch in w
+                       if ch not in char_to_id)
+    val_char_total = sum(len(w) for w, _ in val_words)
+    val_syl_unk = sum(1 for _, ss in val_words for s in ss
+                      if s not in syl_to_id)
+    val_syl_total = sum(len(ss) for _, ss in val_words)
+    print(f"Desconhecidos na validação: chars "
+          f"{val_char_unk}/{val_char_total} "
+          f"({val_char_unk / val_char_total:.2%}), sílabas "
+          f"{val_syl_unk}/{val_syl_total} "
+          f"({val_syl_unk / val_syl_total:.2%})")
     train = build_rnn_sequences(train_words, char_to_id, syl_to_id)
     val = build_rnn_sequences(val_words, char_to_id, syl_to_id)
     print(f"Treino: {len(train)} palavras, "
@@ -82,7 +97,17 @@ def main(argv=None):
     print(f"Vocab: {len(char_vocab)} chars, {len(syl_vocab)} sílabas")
 
     if args.resume:
-        model, char_vocab, syl_vocab, state, _ = load_checkpoint(args.resume)
+        (model, ck_char_vocab, ck_syl_vocab, state, _) = load_checkpoint(
+            args.resume)
+        # O checkpoint tem de bater com os vocabs do dataset atual
+        # (PR #4): retomar um checkpoint de outro vocab mistura ids.
+        if ck_char_vocab != char_vocab or ck_syl_vocab != syl_vocab:
+            print("ERRO: o checkpoint não corresponde aos vocabulários "
+                  "do dataset atual. Reconstrua o dataset e treine um "
+                  "modelo novo, ou use dados compatíveis com o "
+                  "checkpoint.", file=sys.stderr)
+            return 1
+        char_vocab, syl_vocab = ck_char_vocab, ck_syl_vocab
         print(f"A retomar de {args.resume} (épocas feitas: "
               f"{state.get('epochs_done', '?')})")
         start_epoch = state.get("epochs_done", 0)

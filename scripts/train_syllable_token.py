@@ -89,10 +89,13 @@ def main(argv=None):
         print(f"ERRO: {RAW_CSV} não existe.", file=sys.stderr)
         return 1
     words = load_words(RAW_CSV)
-    _, _, syl_vocab, syl_to_id = build_vocabs(words, max_syl=800)
+    # Split PRIMEIRO, vocab SÓ do treino (issue #3 / PR #4): a
+    # validação não deve influenciar as classes de sílaba nem o corte
+    # das 800 sílabas mais frequentes.
+    train_words, val_words = split_words(words, args.n_train, args.n_val, 42)
+    _, _, syl_vocab, syl_to_id = build_vocabs(train_words, max_syl=800)
     token_vocab = list(syl_vocab) + [EOS_SYL]
     eos_id = len(syl_vocab)
-    train_words, val_words = split_words(words, args.n_train, args.n_val, 42)
     train = build_syllable_examples(train_words, syl_to_id,
                                     args.ctx_syl, eos_id)
     val = build_syllable_examples(val_words, syl_to_id,

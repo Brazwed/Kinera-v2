@@ -254,6 +254,48 @@ def test_rnn_micro_overfit_and_checkpoint(tmp_path):
     assert s1 == s2
 
 
+def test_train_only_vocab():
+    """Vocab só do treino (issue #3 / PR #4): uma sílaba que só
+    aparece no val não entra no vocab; itens desconhecidos do val
+    viram <unk> em vez de rebentar; a geração nunca emite <unk>.
+
+    Os scripts de treino têm de fazer split_words ANTES de
+    build_vocabs, e o vocab tem de ser ajustado só com train_words —
+    é o que este teste trava ao nível do mecanismo.
+    """
+    from kinera.data import UNK_CHAR, UNK_SYL
+    from kinera.rnn import RNNModel, generate_rnn
+
+    train_words = [("casa", ["ca", "sa"]), ("banana", ["ba", "na", "na"])]
+    val_words = [("computador", ["com", "pu", "ta", "dor"])]
+    cv, c2i, sv, s2i = build_vocabs(train_words, max_syl=50)
+    # <unk> existe nos dois vocabs, e as sílabas só do val não entram.
+    assert cv[2] == UNK_CHAR and sv[1] == UNK_SYL
+    for s in ("com", "pu", "ta", "dor"):
+        assert s not in s2i
+    # Codificar o val: chars/sílabas desconhecidos viram <unk>.
+    _, _, y_char, y_syl, _ = encode_word(
+        "computador", ["com", "pu", "ta", "dor"], c2i, s2i, ctx=4)
+    assert cv[y_char[0]] == "c"       # 'c' está no treino
+    assert cv[y_char[1]] == UNK_CHAR  # 'o' só aparece no val
+    assert all(sv[i] == UNK_SYL for i in y_syl)
+    # As sequências da RNN também aceitam chars desconhecidos.
+    seqs = build_rnn_sequences(val_words, c2i, s2i)
+    assert seqs[0]["x_in"][1] == c2i["c"]
+    assert seqs[0]["x_in"][2] == c2i[UNK_CHAR]
+    # A geração (RNN e sílaba-token) nunca emite <unk>.
+    model = RNNModel(len(cv), len(sv), d=16, hidden=32, seed=SEED)
+    out = generate_rnn(model, cv, sv, seed_text="ca", max_len=10,
+                       temperature=0, seed=SEED)
+    assert UNK_CHAR not in out
+    token_vocab = list(sv) + [EOS_SYL]
+    smodel = SyllableTokenModel(len(token_vocab), d=16, hidden=32,
+                                ctx_syl=3, seed=SEED)
+    gen = generate_syllables(smodel, token_vocab, prompt_syls=["ca"],
+                             max_syl=4, temperature=0, seed=SEED)
+    assert UNK_SYL not in gen
+
+
 def test_fixed_validation_split():
     """A validação é fixa: mudar n_train não muda o val.
 

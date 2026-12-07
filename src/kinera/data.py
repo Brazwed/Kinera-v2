@@ -44,6 +44,7 @@ __all__ = [
 
 BOS = "^"
 EOS = "$"
+UNK_CHAR = "<unk>"
 PAD_SYL = "<pad>"
 UNK_SYL = "<unk>"
 
@@ -138,12 +139,15 @@ def load_words(csv_path):
 def build_vocabs(words, max_syl=800):
     """Vocabs de char e de sílaba.
 
-    Char: todas as letras que aparecem + BOS + EOS.
+    Char: todas as letras das palavras recebidas + BOS + EOS + <unk>.
+    Quem chama tem de passar SÓ as palavras de treino (issue #3 /
+    PR #4): a validação não deve influenciar as classes nem o corte
+    das 800 sílabas. Chars da validação fora do vocab viram <unk>.
     Sílaba: as `max_syl` mais frequentes + <pad> (nenhuma sílaba completa
     ainda) + <unk> (sílaba fora do vocab).
     """
     chars = sorted({ch for w, _ in words for ch in w})
-    char_vocab = [BOS, EOS] + chars
+    char_vocab = [BOS, EOS, UNK_CHAR] + chars
     char_to_id = {c: i for i, c in enumerate(char_vocab)}
 
     freq = Counter(s for _, syls in words for s in syls)
@@ -168,13 +172,24 @@ def encode_word(word, syls, char_to_id, syl_to_id, ctx=4):
     start_set = set(starts)
 
     n = len(word)
+    unk_char_id = char_to_id.get(UNK_CHAR)
+
+    def char_id(ch):
+        if ch in char_to_id:
+            return char_to_id[ch]
+        if unk_char_id is None:
+            raise ValueError(
+                f"Caractere {ch!r} fora do vocabulário, sem token {UNK_CHAR}.")
+        return unk_char_id
+
     x_char, x_syl, y_char, y_syl, y_bound = [], [], [], [], []
     for t in range(n + 1):
         # Contexto: últimos `ctx` chars antes de t, com BOS à esquerda.
         context = []
         for k in range(ctx, 0, -1):
             idx = t - k
-            context.append(char_to_id[BOS] if idx < 0 else char_to_id[word[idx]])
+            ch = BOS if idx < 0 else word[idx]
+            context.append(char_id(ch))
         x_char.append(context)
         # Última sílaba completa antes de t.
         last = PAD_SYL
@@ -184,7 +199,7 @@ def encode_word(word, syls, char_to_id, syl_to_id, ctx=4):
         x_syl.append(syl_to_id.get(last, syl_to_id[UNK_SYL]))
         # Alvos.
         if t < n:
-            y_char.append(char_to_id[word[t]])
+            y_char.append(char_id(word[t]))
             syl_of_t = syls[[i for i, st in enumerate(starts) if st <= t][-1]]
             y_syl.append(syl_to_id.get(syl_of_t, syl_to_id[UNK_SYL]))
             y_bound.append(1 if t in start_set else 0)

@@ -41,7 +41,7 @@ from pathlib import Path
 import numpy as np
 
 from . import nn
-from .data import BOS, EOS, PAD_SYL, UNK_SYL, encode_word
+from .data import BOS, EOS, PAD_SYL, UNK_CHAR, UNK_SYL, encode_word
 
 __all__ = [
     "RNNModel",
@@ -71,11 +71,22 @@ def build_rnn_sequences(words, char_to_id, syl_to_id):
       - length: n + 1 posições válidas
     """
     seqs = []
+    unk_char_id = char_to_id.get(UNK_CHAR)
+
+    def char_id(ch):
+        if ch in char_to_id:
+            return char_to_id[ch]
+        if unk_char_id is None:
+            raise ValueError(
+                f"Caractere {ch!r} fora do vocabulário, sem token "
+                f"{UNK_CHAR}.")
+        return unk_char_id
+
     for word, syls in words:
         _, x_syl, y_char, y_syl, y_bound = encode_word(
             word, syls, char_to_id, syl_to_id, ctx=4)
         x_in = np.array(
-            [char_to_id[BOS]] + [char_to_id[c] for c in word],
+            [char_to_id[BOS]] + [char_id(c) for c in word],
             dtype=np.int64)
         seqs.append({
             "x_in": x_in, "x_syl": x_syl, "y_char": y_char,
@@ -389,9 +400,15 @@ def generate_rnn(model, char_vocab, syl_vocab, seed_text="", max_len=20,
             h, cid, syl_to_id.get(last_syl, syl_to_id[UNK_SYL]))
     out = []
     last_char = feed[-1]
+    unk_char_id = char_to_id.get(UNK_CHAR)
     for _ in range(max_len):
         h, logits_c, _, logits_b = model.step(
             h, last_char, syl_to_id.get(last_syl, syl_to_id[UNK_SYL]))
+        # Nunca emitir <unk> como char gerado (PR #4, mesma regra do
+        # generate.py do feedforward).
+        logits_c = logits_c.copy()
+        if unk_char_id is not None:
+            logits_c[unk_char_id] = -np.inf
         probs = np.exp(logits_c - logits_c.max())
         probs = probs / probs.sum()
         if temperature <= 0:

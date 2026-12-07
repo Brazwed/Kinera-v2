@@ -229,7 +229,11 @@ def generate_syllables(model, token_vocab, prompt_syls=(), max_syl=8,
     out = []
     for _ in range(max_syl):
         x = np.array([context], dtype=np.int64)
-        logits = model.forward(x)[0]
+        logits = model.forward(x)[0].copy()
+        # Nunca emitir <unk> como sílaba gerada (mesma regra do PR #4
+        # para o char no generate.py): <unk> é uma classe de treino
+        # para itens raros, não um token para gerar.
+        logits[unk_id] = -np.inf
         probs = np.exp(logits - logits.max())
         probs = probs / probs.sum()
         if temperature <= 0:
