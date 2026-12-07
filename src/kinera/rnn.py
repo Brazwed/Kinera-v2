@@ -1,0 +1,486 @@
+"""RNN (Elman, vanilla) — o passo a seguir ao platô feedforward.
+
+O modelo feedforward saturou: com o dataset completo, nem mais dados
+(ponto 2) nem um modelo maior (ponto 3, hidden 128, ctx 8) moveram o
+resultado — char loss preso nos ~1,98, acurácia ~38%. O gargalo é a
+arquitetura: uma janela de contexto fixa, sem memória.
+
+Aqui o estado escondido é CARREGADO de char em char:
+
+    h_t = tanh( [emb(char_t); emb(sílaba_t)] @ W_xh + h_{t-1} @ W_hh + b_h )
+
+e os 3 heads saem de h_t (char / sílaba / boundary), com a mesma loss
+do modelo principal: 1.0 * L_char + 0.7 * L_syllable + 0.3 * L_boundary.
+
+Uma palavra é uma SEQUÊNCIA, não uma janela: a entrada no passo t é
+o char t-1 (BOS no passo 0) e o alvo é o char t (EOS no fim), com a
+última sílaba completa como entrada auxiliar — os mesmos alvos que
+`data.encode_word` já calcula. O backward é BPTT manual, passo a
+passo para trás no tempo.
+
+Porque é que o backward não reaproveita `nn.Linear`/`nn.Embedding`
+diretamente: essas camadas guardam UM forward no cache, e a RNN chama
+o mesmo peso em ~11 passos por palavra — o cache seria esmagado. Por
+isso os pesos da RNN são arrays simples aqui, e o gradiente é
+acumulado à mão; a conta que dá para reaproveitar (`softmax` /
+cross-entropy / BCE / Adam) continua a passar por `nn.py`.
+
+Limites honestos: RNN vanilla sofre de gradiente a desvanecer em
+sequências longas (aqui as palavras são curtas, ~10 chars, por isso
+é tolerável) e o treino é sequencial — um passo de cada vez, sem o
+paralelismo da janela feedforward. O gradiente é cortado (clip, norma
+5.0) para não explodir.
+"""
+
+import hashlib
+import json
+import os
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+from . import nn
+from .data import BOS, EOS, PAD_SYL, UNK_SYL, encode_word
+
+__all__ = [
+    "RNNModel",
+    "build_rnn_sequences",
+    "collate",
+    "train_epoch",
+    "evaluate",
+    "train_model",
+    "generate_rnn",
+    "save_checkpoint",
+    "load_checkpoint",
+]
+
+FORMAT = "kinera.v2.rnn.checkpoint"
+VERSION = 1
+CLIP_NORM = 5.0
+
+
+def build_rnn_sequences(words, char_to_id, syl_to_id):
+    """Palavras -> uma sequência de treino por palavra.
+
+    Cada palavra vira um dict com, por posição t (0..n, n = len(palavra)):
+      - x_in:   o char de entrada (BOS no passo 0, depois os chars da
+                palavra) — prever y_char[t] a partir de x_in[t]
+      - x_syl:  última sílaba completa antes de t (de encode_word)
+      - y_char / y_syl / y_bound: alvos (de encode_word)
+      - length: n + 1 posições válidas
+    """
+    seqs = []
+    for word, syls in words:
+        _, x_syl, y_char, y_syl, y_bound = encode_word(
+            word, syls, char_to_id, syl_to_id, ctx=4)
+        x_in = np.array(
+            [char_to_id[BOS]] + [char_to_id[c] for c in word],
+            dtype=np.int64)
+        seqs.append({
+            "x_in": x_in, "x_syl": x_syl, "y_char": y_char,
+            "y_syl": y_syl, "y_bound": y_bound,
+            "length": len(word) + 1,
+        })
+    return seqs
+
+
+def collate(seqs):
+    """Lista de sequências -> arrays (B, T) com padding + máscara."""
+    B = len(seqs)
+    T = max(s["length"] for s in seqs)
+    bos = int(seqs[0]["x_in"][0])
+    x_in = np.full((B, T), bos, dtype=np.int64)
+    x_syl = np.zeros((B, T), dtype=np.int64)
+    y_char = np.zeros((B, T), dtype=np.int64)
+    y_syl = np.zeros((B, T), dtype=np.int64)
+    y_bound = np.zeros((B, T), dtype=np.float64)
+    mask = np.zeros((B, T), dtype=bool)
+    for i, s in enumerate(seqs):
+        L = s["length"]
+        x_in[i, :L] = s["x_in"]
+        x_syl[i, :L] = s["x_syl"]
+        y_char[i, :L] = s["y_char"]
+        y_syl[i, :L] = s["y_syl"]
+        y_bound[i, :L] = s["y_bound"]
+        mask[i, :L] = True
+    return {"x_in": x_in, "x_syl": x_syl, "y_char": y_char,
+            "y_syl": y_syl, "y_bound": y_bound, "mask": mask}
+
+
+class RNNModel:
+    """Elman RNN: h_t = tanh([emb_c; emb_s] @ W_xh + h_{t-1} @ W_hh + b)."""
+
+    def __init__(self, n_char, n_syl, d=32, hidden=64, seed=0,
+                 use_syllable=True):
+        self.n_char = n_char
+        self.n_syl = n_syl
+        self.d = d
+        self.hidden = hidden
+        self.use_syllable = use_syllable
+        rng = np.random.default_rng(seed)
+        in_dim = d + (d if use_syllable else 0)
+
+        def xavier(fan_in, fan_out):
+            limit = (6.0 / (fan_in + fan_out)) ** 0.5
+            return rng.uniform(-limit, limit, size=(fan_in, fan_out))
+
+        self.P = {
+            "emb_char": rng.normal(0.0, 0.1, size=(n_char, d)),
+            "emb_syl": rng.normal(0.0, 0.1, size=(n_syl, d)),
+            "W_xh": xavier(in_dim, hidden),
+            "W_hh": rng.normal(0.0, 1.0 / np.sqrt(hidden),
+                               size=(hidden, hidden)),
+            "b_h": np.zeros(hidden),
+            "W_char": xavier(hidden, n_char),
+            "b_char": np.zeros(n_char),
+            "W_syl": xavier(hidden, n_syl),
+            "b_syl": np.zeros(n_syl),
+            "W_bound": xavier(hidden, 1),
+            "b_bound": np.zeros(1),
+        }
+        self.G = {k: np.zeros_like(v) for k, v in self.P.items()}
+        # Pares (param, grad) estáveis, na mesma ordem sempre — é o que
+        # o Adam de nn.py precisa para alinhar m/v.
+        self._pairs = [(self.P[k], self.G[k]) for k in self.P]
+        self._cache = {}
+
+    def params(self):
+        return self._pairs
+
+    def zero_grad(self):
+        for g in self.G.values():
+            g[:] = 0.0
+
+    @property
+    def n_params(self):
+        return sum(v.size for v in self.P.values())
+
+    def config(self):
+        return {"n_char": self.n_char, "n_syl": self.n_syl, "d": self.d,
+                "hidden": self.hidden, "use_syllable": self.use_syllable}
+
+    def get_params(self):
+        return [v.copy() for v in self.P.values()]
+
+    def set_params(self, values):
+        for k, v in zip(self.P, values):
+            self.P[k][:] = v
+
+    # -- forward ----------------------------------------------------
+    def _step(self, h_prev, inp):
+        """Um passo: inp (B, in_dim) -> h (B, hidden)."""
+        return np.tanh(inp @ self.P["W_xh"] + h_prev @ self.P["W_hh"]
+                       + self.P["b_h"])
+
+    def forward(self, x_in, x_syl):
+        """x_in/x_syl: (B, T). Devolve logits (char, syl, bound).
+
+        Posições de padding (para lá do fim da palavra) mantêm o estado
+        escondido parado — não há conta nem gradiente nelas.
+        """
+        B, T = x_in.shape
+        emb_c = self.P["emb_char"][x_in]                    # (B, T, d)
+        parts = [emb_c]
+        if self.use_syllable:
+            parts.append(self.P["emb_syl"][x_syl])          # (B, T, d)
+        inp = np.concatenate(parts, axis=2)                 # (B, T, in_dim)
+        h = np.zeros((B, self.hidden))
+        hs = np.zeros((B, T, self.hidden))
+        for t in range(T):
+            h_new = self._step(h, inp[:, t, :])
+            # Só as palavras que ainda não acabaram avançam o estado.
+            # (A máscara de validade vem do comprimento: o chamador
+            # passa-a via _cache quando usa forward+backward juntos;
+            # sem ela, assume-se que todas as posições são válidas.)
+            valid = self._cache.get("mask", None)
+            if valid is not None:
+                h = np.where(valid[:, t][:, None], h_new, h)
+            else:
+                h = h_new
+            hs[:, t, :] = h
+        logits_char = hs @ self.P["W_char"] + self.P["b_char"]
+        logits_syl = hs @ self.P["W_syl"] + self.P["b_syl"]
+        logits_bound = hs @ self.P["W_bound"] + self.P["b_bound"]
+        self._cache = {"inp": inp, "hs": hs, "x_in": x_in, "x_syl": x_syl,
+                       "mask": self._cache.get("mask")}
+        return logits_char, logits_syl, logits_bound
+
+    def step(self, h_prev, x_char_id, x_syl_id):
+        """Um passo isolado (geração): devolve (h, logits_char,
+        logits_syl, logits_bound)."""
+        emb_c = self.P["emb_char"][x_char_id]
+        parts = [emb_c]
+        if self.use_syllable:
+            parts.append(self.P["emb_syl"][x_syl_id])
+        inp = np.concatenate(parts, axis=0)
+        h = np.tanh(inp @ self.P["W_xh"] + h_prev @ self.P["W_hh"]
+                    + self.P["b_h"])
+        return (h,
+                h @ self.P["W_char"] + self.P["b_char"],
+                h @ self.P["W_syl"] + self.P["b_syl"],
+                h @ self.P["W_bound"] + self.P["b_bound"])
+
+    # -- loss -------------------------------------------------------
+    def loss_and_grad(self, logits, targets, mask, weights=(1.0, 0.7, 0.3)):
+        """Losses mascaradas (só posições válidas) + dlogits por head.
+
+        A CE/BCE de nn.py já divide pelo nº de exemplos — aqui o nº é
+        o nº de posições válidas, por isso achatamos só essas.
+        """
+        logits_char, logits_syl, logits_bound = logits
+        lc, d_c_flat, probs_c = nn.cross_entropy(
+            logits_char[mask], targets["y_char"][mask])
+        acc = (probs_c.argmax(axis=1)
+               == targets["y_char"][mask]).mean()
+        losses = {"char_loss": float(lc), "char_acc": float(acc)}
+        ls, d_s_flat, _ = nn.cross_entropy(
+            logits_syl[mask], targets["y_syl"][mask])
+        lb, d_b_flat, _ = nn.binary_cross_entropy(
+            logits_bound[mask].reshape(-1), targets["y_bound"][mask])
+        losses["syl_loss"] = float(ls)
+        losses["bound_loss"] = float(lb)
+        total = weights[0] * lc + weights[1] * ls + weights[2] * lb
+        losses["loss"] = float(total)
+
+        d_c = np.zeros_like(logits_char)
+        d_c[mask] = weights[0] * d_c_flat
+        d_s = np.zeros_like(logits_syl)
+        d_s[mask] = weights[1] * d_s_flat
+        d_b = np.zeros_like(logits_bound)
+        d_b[mask] = weights[2] * d_b_flat.reshape(-1, 1)
+        return total, losses, (d_c, d_s, d_b)
+
+    # -- backward (BPTT) --------------------------------------------
+    def backward(self, dlogits, mask):
+        d_c, d_s, d_b = dlogits
+        cache = self._cache
+        inp, hs = cache["inp"], cache["hs"]
+        B, T, _ = hs.shape
+        P, G = self.P, self.G
+        # Gradientes dos heads (acumulam ao longo do tempo).
+        G["W_char"] += np.einsum("bth,btc->hc", hs, d_c)
+        G["b_char"] += d_c.sum(axis=(0, 1))
+        G["W_syl"] += np.einsum("bth,bts->hs", hs, d_s)
+        G["b_syl"] += d_s.sum(axis=(0, 1))
+        G["W_bound"] += np.einsum("bth,bt->h", hs, d_b[:, :, 0])[:, None]
+        G["b_bound"] += d_b.sum(axis=(0, 1))
+
+        dh_next = np.zeros((B, self.hidden))
+        for t in range(T - 1, -1, -1):
+            valid = mask[:, t]
+            dh = (d_c[:, t, :] @ P["W_char"].T
+                  + d_s[:, t, :] @ P["W_syl"].T
+                  + d_b[:, t, :] @ P["W_bound"].T
+                  + dh_next)
+            if not valid.any():
+                continue
+            h_t = hs[:, t, :]
+            dtanh = np.zeros_like(dh)
+            dtanh[valid] = dh[valid] * (1.0 - h_t[valid] ** 2)
+            h_prev = hs[:, t - 1, :] if t > 0 else np.zeros_like(h_t)
+            G["W_xh"] += inp[:, t, :][valid].T @ dtanh[valid]
+            G["W_hh"] += h_prev[valid].T @ dtanh[valid]
+            G["b_h"] += dtanh[valid].sum(axis=0)
+            # Gradiente para os embeddings (só nas posições válidas).
+            d_inp = dtanh @ P["W_xh"].T
+            np.add.at(G["emb_char"], cache["x_in"][valid, t],
+                      d_inp[valid, :self.d])
+            if self.use_syllable:
+                np.add.at(G["emb_syl"], cache["x_syl"][valid, t],
+                          d_inp[valid, self.d:])
+            # O gradiente que desce no tempo: passa pelo W_hh nas
+            # posições válidas, e direito nas posições de padding.
+            dh_next = np.where(valid[:, None],
+                               dtanh @ P["W_hh"].T, dh)
+
+
+def clip_grads(model, max_norm=CLIP_NORM):
+    """Corta o gradiente global (norma) para não explodir."""
+    total = sum(float((g ** 2).sum()) for _, g in model.params())
+    norm = total ** 0.5
+    if norm > max_norm:
+        scale = max_norm / norm
+        for _, g in model.params():
+            g *= scale
+    return norm
+
+
+# -- treino / avaliação ---------------------------------------------
+
+def _batches(seqs, batch_size, rng):
+    order = rng.permutation(len(seqs))
+    for i in range(0, len(seqs), batch_size):
+        yield [seqs[j] for j in order[i:i + batch_size]]
+
+
+def train_epoch(model, seqs, batch_size, optimizer, rng):
+    totals, n_batches = {}, 0
+    for batch_seqs in _batches(seqs, batch_size, rng):
+        batch = collate(batch_seqs)
+        model.zero_grad()
+        model._cache["mask"] = batch["mask"]
+        logits = model.forward(batch["x_in"], batch["x_syl"])
+        _, losses, dlogits = model.loss_and_grad(logits, batch,
+                                                 batch["mask"])
+        model.backward(dlogits, batch["mask"])
+        clip_grads(model)
+        optimizer.step()
+        for k, v in losses.items():
+            totals[k] = totals.get(k, 0.0) + v
+        n_batches += 1
+    return {k: v / n_batches for k, v in totals.items()}
+
+
+def evaluate(model, seqs, batch_size=256):
+    totals, n_batches = {}, 0
+    for i in range(0, len(seqs), batch_size):
+        batch = collate(seqs[i:i + batch_size])
+        model._cache["mask"] = batch["mask"]
+        logits = model.forward(batch["x_in"], batch["x_syl"])
+        _, losses, _ = model.loss_and_grad(logits, batch, batch["mask"])
+        for k, v in losses.items():
+            totals[k] = totals.get(k, 0.0) + v
+        n_batches += 1
+    return {k: v / n_batches for k, v in totals.items()}
+
+
+def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
+                seed=0, verbose=True):
+    rng = np.random.default_rng(seed)
+    optimizer = nn.Adam(model.params(), lr=lr)
+    history = []
+    for epoch in range(epochs):
+        tr = train_epoch(model, train, batch_size, optimizer, rng)
+        va = evaluate(model, val)
+        row = {"epoch": epoch + 1, **{f"train_{k}": v for k, v in tr.items()},
+               **{f"val_{k}": v for k, v in va.items()}}
+        history.append(row)
+        if verbose:
+            print(
+                f"época {epoch + 1}/{epochs} "
+                f"train loss={tr['loss']:.4f} char={tr['char_loss']:.4f} "
+                f"acc={tr['char_acc']:.3f} | "
+                f"val loss={va['loss']:.4f} char={va['char_loss']:.4f} "
+                f"acc={va['char_acc']:.3f}",
+                flush=True,
+            )
+    return history
+
+
+# -- geração ----------------------------------------------------------
+
+def generate_rnn(model, char_vocab, syl_vocab, seed_text="", max_len=20,
+                 temperature=1.0, seed=0):
+    """Gera texto letra por letra, com o estado escondido a aquecer com
+    a semente. A sílaba é acompanhada com o head de boundary, como em
+    generate.py — o modelo decide onde a sílaba acaba."""
+    rng = np.random.default_rng(seed)
+    char_to_id = {c: i for i, c in enumerate(char_vocab)}
+    syl_to_id = {s: i for i, s in enumerate(syl_vocab)}
+    h = np.zeros(model.hidden)
+    last_syl = PAD_SYL
+    current_syl_chars = []
+    # Aquecer: alimentar BOS + chars da semente.
+    feed = [char_to_id[BOS]] + [char_to_id[c] for c in seed_text.lower()
+                                if c in char_to_id]
+    for cid in feed:
+        h, _, _, _ = model.step(
+            h, cid, syl_to_id.get(last_syl, syl_to_id[UNK_SYL]))
+    out = []
+    last_char = feed[-1]
+    for _ in range(max_len):
+        h, logits_c, _, logits_b = model.step(
+            h, last_char, syl_to_id.get(last_syl, syl_to_id[UNK_SYL]))
+        probs = np.exp(logits_c - logits_c.max())
+        probs = probs / probs.sum()
+        if temperature <= 0:
+            nxt = int(probs.argmax())
+        else:
+            scaled = np.log(np.clip(probs, 1e-12, 1.0)) / temperature
+            scaled = np.exp(scaled - scaled.max())
+            scaled = scaled / scaled.sum()
+            nxt = int(rng.choice(len(probs), p=scaled))
+        char = char_vocab[nxt]
+        if char == EOS:
+            break
+        out.append(char)
+        boundary = float(1.0 / (1.0 + np.exp(-logits_b[0]))) > 0.5
+        current_syl_chars.append(char)
+        if boundary:
+            last_syl = "".join(current_syl_chars)
+            if last_syl not in syl_to_id:
+                last_syl = UNK_SYL
+            current_syl_chars = []
+        last_char = nxt
+    return "".join(out)
+
+
+# -- checkpoint (mesmo padrão do checkpoint.py: JSON, atómico,
+# fail-closed; o formato é próprio porque o config da RNN é outro)
+
+def _vocab_sha256(vocab):
+    h = hashlib.sha256()
+    for token in vocab:
+        h.update(token.encode("utf-8"))
+        h.update(b"\x00")
+    return h.hexdigest()
+
+
+def save_checkpoint(model, char_vocab, syl_vocab, path, training_state=None,
+                    metadata=None):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "format": FORMAT,
+        "version": VERSION,
+        "config": {**model.config(),
+                   "char_vocab": list(char_vocab),
+                   "syl_vocab": list(syl_vocab),
+                   "char_vocab_sha256": _vocab_sha256(char_vocab),
+                   "syl_vocab_sha256": _vocab_sha256(syl_vocab)},
+        "params": [p.tolist() for p in model.get_params()],
+        "training_state": training_state or {},
+        "metadata": metadata or {},
+    }
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return path
+
+
+def load_checkpoint(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if data.get("format") != FORMAT:
+        raise ValueError(f"formato inválido: {data.get('format')!r}")
+    if data.get("version") != VERSION:
+        raise ValueError(f"versão inválida: {data.get('version')!r}")
+    config = data["config"]
+    char_vocab = config["char_vocab"]
+    syl_vocab = config["syl_vocab"]
+    if _vocab_sha256(char_vocab) != config["char_vocab_sha256"]:
+        raise ValueError("char_vocab não bate com o SHA256 do checkpoint")
+    if _vocab_sha256(syl_vocab) != config["syl_vocab_sha256"]:
+        raise ValueError("syl_vocab não bate com o SHA256 do checkpoint")
+    model = RNNModel(n_char=len(char_vocab), n_syl=len(syl_vocab),
+                     d=config["d"], hidden=config["hidden"],
+                     use_syllable=config["use_syllable"])
+    params = [np.array(p) for p in data["params"]]
+    expected = model.get_params()
+    if len(params) != len(expected):
+        raise ValueError("número de parâmetros diferente do esperado")
+    for got, want in zip(params, expected):
+        if got.shape != want.shape:
+            raise ValueError(
+                f"shape de parâmetro diferente: {got.shape} != {want.shape}")
+    model.set_params(params)
+    return (model, char_vocab, syl_vocab,
+            data.get("training_state", {}), data.get("metadata", {}))

@@ -1,0 +1,130 @@
+"""Treina a RNN (Elman) do Kinera v2.
+
+Uso:
+    python scripts/train_rnn.py [--epochs 2] [--n-train 10000]
+                                [--save checkpoints/model-rnn.json]
+                                [--hidden 64] [--lr 0.01] [--seed 0]
+
+Por omissão usa o dataset COMPLETO (148.340 treino + 1.000 val fixa,
+seed 42) — o mesmo split do modelo feedforward, para os resultados
+serem comparáveis no mesmo val. Com --n-train N usa só as primeiras
+N palavras de treino (para uma prova rápida).
+
+Imprime um relatório JSON no fim (loss inicial/final, acurácia e
+amostras geradas antes e depois do treino). O checkpoint só é
+guardado com --save.
+"""
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from kinera.data import (  # noqa: E402
+    build_vocabs,
+    load_words,
+    split_words,
+)
+from kinera.rnn import (  # noqa: E402
+    RNNModel,
+    build_rnn_sequences,
+    evaluate,
+    generate_rnn,
+    load_checkpoint,
+    save_checkpoint,
+    train_model,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW_CSV = ROOT / "data" / "raw" / "silabas_pt" / "syls.csv"
+
+PROMPTS = ["co", "ca", "por", "a", "mo"]
+
+
+def _samples(model, char_vocab, syl_vocab, seed=0):
+    return [generate_rnn(model, char_vocab, syl_vocab, seed_text=p,
+                         max_len=20, temperature=0.8, seed=seed + i)
+            for i, p in enumerate(PROMPTS)]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Treina a RNN do Kinera v2.")
+    ap.add_argument("--epochs", type=int, default=2)
+    ap.add_argument("--n-train", type=int, default=None,
+                    help="Nº de palavras de treino (omissão: todas).")
+    ap.add_argument("--n-val", type=int, default=1000)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--lr", type=float, default=0.01)
+    ap.add_argument("--batch-size", type=int, default=64)
+    ap.add_argument("--hidden", type=int, default=64)
+    ap.add_argument("--d", type=int, default=32)
+    ap.add_argument("--train-seed", type=int, default=0)
+    ap.add_argument("--save", type=Path, default=None)
+    ap.add_argument("--resume", type=Path, default=None)
+    args = ap.parse_args(argv)
+
+    if not RAW_CSV.exists():
+        print(f"ERRO: {RAW_CSV} não existe.", file=sys.stderr)
+        return 1
+    words = load_words(RAW_CSV)
+    print(f"Palavras únicas carregadas: {len(words)}")
+    char_vocab, char_to_id, syl_vocab, syl_to_id = build_vocabs(words)
+    n_train = args.n_train or (len(words) - args.n_val)
+    train_words, val_words = split_words(words, n_train, args.n_val,
+                                         args.seed)
+    train = build_rnn_sequences(train_words, char_to_id, syl_to_id)
+    val = build_rnn_sequences(val_words, char_to_id, syl_to_id)
+    print(f"Treino: {len(train)} palavras, "
+          f"validação: {len(val)} palavras (fixa, seed {args.seed})")
+    print(f"Vocab: {len(char_vocab)} chars, {len(syl_vocab)} sílabas")
+
+    if args.resume:
+        model, char_vocab, syl_vocab, state, _ = load_checkpoint(args.resume)
+        print(f"A retomar de {args.resume} (épocas feitas: "
+              f"{state.get('epochs_done', '?')})")
+        start_epoch = state.get("epochs_done", 0)
+    else:
+        model = RNNModel(len(char_vocab), len(syl_vocab),
+                         d=args.d, hidden=args.hidden,
+                         seed=args.train_seed)
+        start_epoch = 0
+    print(f"Modelo: {model.n_params} parâmetros (hidden {args.hidden}, "
+          f"d {args.d})")
+
+    before = evaluate(model, val)
+    samples_before = _samples(model, char_vocab, syl_vocab)
+    print(f"Antes: val loss={before['loss']:.4f} "
+          f"char={before['char_loss']:.4f} acc={before['char_acc']:.3f}",
+          flush=True)
+
+    t0 = time.time()
+    history = train_model(model, train, val, epochs=args.epochs,
+                          batch_size=args.batch_size, lr=args.lr,
+                          seed=args.train_seed)
+    elapsed = time.time() - t0
+    after = evaluate(model, val)
+    samples_after = _samples(model, char_vocab, syl_vocab)
+    print(f"Tempo de treino: {elapsed:.0f}s")
+
+    state = {"epochs_done": start_epoch + args.epochs, "history": history}
+    if args.save:
+        save_checkpoint(model, char_vocab, syl_vocab, args.save,
+                        training_state=state)
+        print(f"Checkpoint guardado em {args.save}")
+
+    report = {
+        "params": model.n_params, "hidden": args.hidden, "d": args.d,
+        "n_train_words": len(train), "n_val_words": len(val),
+        "epochs": args.epochs, "lr": args.lr, "elapsed_s": elapsed,
+        "before": before, "after": after, "history": history,
+        "samples_before": samples_before, "samples_after": samples_after,
+    }
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

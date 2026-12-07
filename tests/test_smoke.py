@@ -31,6 +31,7 @@ from kinera.data import (
 )
 from kinera.generate import generate
 from kinera.model import HybridModel
+from kinera.rnn import build_rnn_sequences
 from kinera.syllable_token import (
     EOS_SYL,
     SyllableTokenModel,
@@ -173,6 +174,84 @@ def test_syllable_token_learns():
     gen = generate_syllables(model, token_vocab, prompt_syls=["ca"],
                              max_syl=4, temperature=0, seed=SEED)
     assert all(s in token_vocab for s in gen)
+
+
+def test_rnn_hidden_state_carries():
+    """A RNN tem memória: o estado depois de 'ca' ≠ depois de 'co',
+    e a mesma letra a seguir tem logits diferentes."""
+    words = [("casa", ["ca", "sa"]), ("copa", ["co", "pa"])]
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=50)
+    seqs = build_rnn_sequences(words, c2i, s2i)
+    from kinera.rnn import RNNModel, collate
+    model = RNNModel(len(cv), len(sv), d=16, hidden=32, seed=SEED)
+    batch = collate(seqs)
+    model._cache["mask"] = batch["mask"]
+    logits_c, _, _ = model.forward(batch["x_in"], batch["x_syl"])
+    # Posição 2 (depois de "ca" vs "co"): os logits de char diferem.
+    assert not np.allclose(logits_c[0, 2], logits_c[1, 2])
+    # O estado escondido também difere.
+    h = model._cache["hs"]
+    assert not np.allclose(h[0, 2], h[1, 2])
+
+
+def test_rnn_gradient_check():
+    """BPTT: gradiente analítico vs numérico em W_hh e W_xh."""
+    from kinera.rnn import RNNModel, build_rnn_sequences, collate
+    words = list(FALLBACK_WORDS[:6])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=50)
+    seqs = build_rnn_sequences(words, c2i, s2i)
+    batch = collate(seqs[:3])
+    model = RNNModel(len(cv), len(sv), d=8, hidden=6, seed=SEED)
+    model._cache["mask"] = batch["mask"]
+    logits = model.forward(batch["x_in"], batch["x_syl"])
+    _, _, dlogits = model.loss_and_grad(logits, batch, batch["mask"])
+    model.zero_grad()
+    model.backward(dlogits, batch["mask"])
+
+    def loss_of():
+        model._cache["mask"] = batch["mask"]
+        lg = model.forward(batch["x_in"], batch["x_syl"])
+        tot, _, _ = model.loss_and_grad(lg, batch, batch["mask"])
+        return tot
+
+    for name, idx in [("W_hh", (2, 3)), ("W_xh", (1, 4))]:
+        P, G = model.P[name], model.G[name]
+        orig = P[idx]
+        eps = 1e-6
+        P[idx] = orig + eps
+        plus = loss_of()
+        P[idx] = orig - eps
+        minus = loss_of()
+        P[idx] = orig
+        assert abs(G[idx] - (plus - minus) / (2 * eps)) < 1e-5
+
+
+def test_rnn_micro_overfit_and_checkpoint(tmp_path):
+    """A RNN aprende num conjunto mini e o checkpoint volta igual."""
+    from kinera.rnn import (
+        RNNModel, build_rnn_sequences, evaluate, generate_rnn,
+        load_checkpoint, save_checkpoint, train_model,
+    )
+    words = list(FALLBACK_WORDS[:20])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=200)
+    seqs = build_rnn_sequences(words, c2i, s2i)
+    model = RNNModel(len(cv), len(sv), d=16, hidden=32, seed=SEED)
+    before = evaluate(model, seqs)["loss"]
+    train_model(model, seqs, seqs, epochs=10, batch_size=32, lr=0.02,
+                seed=SEED, verbose=False)
+    after = evaluate(model, seqs)["loss"]
+    assert after < before * 0.7, f"loss não caiu: {before:.3f} -> {after:.3f}"
+    path = tmp_path / "rnn.json"
+    save_checkpoint(model, cv, sv, path, training_state={"epochs_done": 10})
+    model2, cv2, sv2, state, _ = load_checkpoint(path)
+    assert cv2 == cv and sv2 == sv and state["epochs_done"] == 10
+    for a, b in zip(model.get_params(), model2.get_params()):
+        assert np.allclose(a, b)
+    s1 = generate_rnn(model, cv, sv, seed_text="ca", max_len=10,
+                      temperature=0, seed=SEED)
+    s2 = generate_rnn(model2, cv2, sv2, seed_text="ca", max_len=10,
+                      temperature=0, seed=SEED)
+    assert s1 == s2
 
 
 def test_fixed_validation_split():

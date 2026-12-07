@@ -43,6 +43,10 @@ def main(argv=None):
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--d", type=int, default=32)
+    ap.add_argument("--ctx", type=int, default=None,
+                    help="Tamanho do contexto de chars. Tem de bater com o "
+                         "ctx do dataset (ver scripts/build_dataset.py "
+                         "--ctx); se for outro, o treino recusa-se a correr.")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--char-only", action="store_true",
                     help="Baseline só-char, sem os heads de sílaba.")
@@ -55,6 +59,14 @@ def main(argv=None):
         print("Corra primeiro: python scripts/build_dataset.py", file=sys.stderr)
         return 1
     ctx, char_vocab, syl_vocab, train, val = load_processed(args.data)
+    if args.ctx is not None and args.ctx != ctx:
+        print(f"ERRO: --ctx {args.ctx} não bate com o ctx do dataset "
+              f"({ctx}).", file=sys.stderr)
+        print("Reconstroi o dataset: "
+              f"python scripts/build_dataset.py --ctx {args.ctx}",
+              file=sys.stderr)
+        return 1
+    print(f"Contexto: {ctx} chars, hidden: {args.hidden}, d: {args.d}")
     print(f"Treino: {train['x_char'].shape[0]} posições, "
           f"validação: {val['x_char'].shape[0]} posições")
     print(f"Vocab: {len(char_vocab)} chars, {len(syl_vocab)} sílabas")
