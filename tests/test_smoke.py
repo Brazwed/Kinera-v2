@@ -389,3 +389,43 @@ def test_rnn_syl_weight_zeroes_syllable_grad():
     model2 = RNNModel(len(cv), len(sv), d=8, hidden=6, seed=SEED)
     train_model(model2, seqs, seqs, epochs=2, batch_size=32, lr=0.02,
                 seed=SEED, verbose=False, weights=(1.0, 0.0, 0.3))
+
+
+def test_rnn_generation_temperature_top_k():
+    """Ponto 5: temperatura e top-k na geração da RNN.
+
+    - top_k=1 com temperatura > 0 dá sempre a saída gananciosa
+      (só a letra mais provável fica com massa).
+    - A geração com temperatura > 0 é determinística com a mesma seed.
+    - <unk> nunca é emitido, em nenhuma das configurações.
+    - top_k inválido (< 1) é rejeitado.
+    """
+    from kinera.data import UNK_CHAR
+    from kinera.rnn import RNNModel, generate_rnn
+
+    words = list(FALLBACK_WORDS[:12])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=50)
+    model = RNNModel(len(cv), len(sv), d=16, hidden=32, seed=SEED)
+    greedy = generate_rnn(model, cv, sv, seed_text="ca", max_len=12,
+                          temperature=0, seed=SEED)
+    # top_k=1 == ganancioso, qualquer que seja a seed.
+    for seed in (SEED, SEED + 1, SEED + 2):
+        assert generate_rnn(model, cv, sv, seed_text="ca", max_len=12,
+                            temperature=1.0, top_k=1, seed=seed) == greedy
+    # Determinístico com a mesma seed; muda com seed diferente
+    # (ou, pelo menos, não é garantido igual — só testamos a repetição).
+    a = generate_rnn(model, cv, sv, seed_text="ca", max_len=12,
+                     temperature=0.8, top_k=5, seed=SEED)
+    b = generate_rnn(model, cv, sv, seed_text="ca", max_len=12,
+                     temperature=0.8, top_k=5, seed=SEED)
+    assert a == b
+    # <unk> nunca é emitido, em nenhuma configuração.
+    for temp, top_k in ((0.5, None), (0.8, 5), (1.0, 20), (1.2, None)):
+        for seed in range(5):
+            out = generate_rnn(model, cv, sv, seed_text="co", max_len=15,
+                               temperature=temp, top_k=top_k, seed=seed)
+            assert UNK_CHAR not in out
+    # top_k inválido é rejeitado.
+    with pytest.raises(ValueError):
+        generate_rnn(model, cv, sv, seed_text="ca", max_len=5,
+                     temperature=0.8, top_k=0, seed=SEED)

@@ -52,9 +52,11 @@ SYL_CSV = ROOT / "data" / "raw" / "silabas_pt" / "syls.csv"
 PROMPTS = ["o ", "a ", "o computador ", "hoje ", "eu "]
 
 
-def _samples(model, char_vocab, syl_vocab, seed=0):
+def _samples(model, char_vocab, syl_vocab, seed=0, temperature=0.8,
+             top_k=None):
     return [generate_rnn(model, char_vocab, syl_vocab, seed_text=p,
-                         max_len=80, temperature=0.8, seed=seed + i)
+                         max_len=80, temperature=temperature, top_k=top_k,
+                         seed=seed + i)
             for i, p in enumerate(PROMPTS)]
 
 
@@ -73,6 +75,11 @@ def main(argv=None):
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--d", type=int, default=32)
     ap.add_argument("--train-seed", type=int, default=0)
+    ap.add_argument("--temperature", type=float, default=0.8,
+                    help="Temperatura das amostras geradas no relatório "
+                         "(<= 0 = ganancioso).")
+    ap.add_argument("--top-k", type=int, default=None,
+                    help="Top-k das amostras geradas (omissão: sem limite).")
     ap.add_argument("--save", type=Path, default=None)
     ap.add_argument("--resume", type=Path, default=None)
     args = ap.parse_args(argv)
@@ -143,7 +150,8 @@ def main(argv=None):
           f"d {args.d})")
 
     before = evaluate(model, val)
-    samples_before = _samples(model, char_vocab, syl_vocab)
+    samples_before = _samples(model, char_vocab, syl_vocab,
+                             temperature=args.temperature, top_k=args.top_k)
     print(f"Antes: val loss={before['loss']:.4f} "
           f"char={before['char_loss']:.4f} acc={before['char_acc']:.3f}",
           flush=True)
@@ -154,7 +162,8 @@ def main(argv=None):
                           seed=args.train_seed)
     elapsed = time.time() - t0
     after = evaluate(model, val)
-    samples_after = _samples(model, char_vocab, syl_vocab)
+    samples_after = _samples(model, char_vocab, syl_vocab,
+                            temperature=args.temperature, top_k=args.top_k)
     print(f"Tempo de treino: {elapsed:.0f}s")
 
     state = {"epochs_done": start_epoch + args.epochs, "history": history}

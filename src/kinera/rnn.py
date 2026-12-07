@@ -385,10 +385,18 @@ def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
 # -- geração ----------------------------------------------------------
 
 def generate_rnn(model, char_vocab, syl_vocab, seed_text="", max_len=20,
-                 temperature=1.0, seed=0):
+                 temperature=1.0, top_k=None, seed=0):
     """Gera texto letra por letra, com o estado escondido a aquecer com
     a semente. A sílaba é acompanhada com o head de boundary, como em
-    generate.py — o modelo decide onde a sílaba acaba."""
+    generate.py — o modelo decide onde a sílaba acaba.
+
+    temperature <= 0 é ganancioso (argmax). top_k limita a amostragem
+    às k letras mais prováveis de cada passo (None = sem limite); com
+    top_k=1 a saída é igual à gananciosa. Os defaults (1.0, None)
+    mantêm o comportamento anterior.
+    """
+    if top_k is not None and top_k < 1:
+        raise ValueError(f"top_k tem de ser >= 1, foi {top_k}")
     rng = np.random.default_rng(seed)
     char_to_id = {c: i for i, c in enumerate(char_vocab)}
     syl_to_id = {s: i for i, s in enumerate(syl_vocab)}
@@ -420,6 +428,13 @@ def generate_rnn(model, char_vocab, syl_vocab, seed_text="", max_len=20,
             scaled = np.log(np.clip(probs, 1e-12, 1.0)) / temperature
             scaled = np.exp(scaled - scaled.max())
             scaled = scaled / scaled.sum()
+            if top_k is not None and top_k < len(scaled):
+                # Só as k letras mais prováveis ficam com massa.
+                keep = np.argpartition(-scaled, top_k - 1)[:top_k]
+                mask = np.zeros_like(scaled, dtype=bool)
+                mask[keep] = True
+                scaled = np.where(mask, scaled, 0.0)
+                scaled = scaled / scaled.sum()
             nxt = int(rng.choice(len(probs), p=scaled))
         char = char_vocab[nxt]
         if char == EOS:
