@@ -1,0 +1,181 @@
+"""Treina a RNN em texto corrido (ponto 6, issue #1).
+
+Fonte: BlogSet-BR, amostra oficial (tallesl/blogsetbr,
+blogsetbr-exemplos.csv, 3.000 posts) em data/raw/blogset/.
+O ficheiro completo da PUCRS (7,4M posts, ~4,7 GB) é grande demais
+para este modelo — a amostra é do mesmo dataset.
+
+Uso:
+    python scripts/train_text_rnn.py [--epochs 2]
+        [--n-train 5000] [--save checkpoints/model-text-rnn.json]
+
+Split FIXO ao nível do post (seed 42, val = primeiros 200 posts) e
+vocab SÓ do treino (issue #3 / PR #4). As sílabas vêm do dicionário
+do silabas-pt (data/raw/silabas_pt/syls.csv); palavras fora dele
+ficam com sílaba <unk>.
+
+Imprime um relatório JSON no fim. O checkpoint só é guardado com --save.
+"""
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from kinera.data import load_words  # noqa: E402
+from kinera.rnn import (  # noqa: E402
+    RNNModel,
+    build_rnn_sequences,  # noqa: F401  (formato de sequência partilhado)
+    evaluate,
+    generate_rnn,
+    load_checkpoint,
+    save_checkpoint,
+    train_model,
+)
+from kinera.text_data import (  # noqa: E402
+    build_text_sequences,
+    load_blogset,
+    load_canarim_outputs,
+    split_sentences,
+    split_texts,
+    text_vocab,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
+BLOGSET_CSV = ROOT / "data" / "raw" / "blogset" / "blogsetbr-exemplos.csv"
+CANARIM_JSONL = ROOT / "data" / "raw" / "canarim" / "canarim-outputs.jsonl"
+SYL_CSV = ROOT / "data" / "raw" / "silabas_pt" / "syls.csv"
+
+PROMPTS = ["o ", "a ", "o computador ", "hoje ", "eu "]
+
+
+def _samples(model, char_vocab, syl_vocab, seed=0):
+    return [generate_rnn(model, char_vocab, syl_vocab, seed_text=p,
+                         max_len=80, temperature=0.8, seed=seed + i)
+            for i, p in enumerate(PROMPTS)]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Treina a RNN em texto corrido.")
+    ap.add_argument("--epochs", type=int, default=2)
+    ap.add_argument("--source", choices=["blogset", "canarim"],
+                    default="blogset",
+                    help="Fonte do texto corrido (canarim é secundária).")
+    ap.add_argument("--n-train", type=int, default=None,
+                    help="Nº de frases de treino (omissão: todas).")
+    ap.add_argument("--n-val-posts", type=int, default=200)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--lr", type=float, default=0.01)
+    ap.add_argument("--batch-size", type=int, default=64)
+    ap.add_argument("--hidden", type=int, default=64)
+    ap.add_argument("--d", type=int, default=32)
+    ap.add_argument("--train-seed", type=int, default=0)
+    ap.add_argument("--save", type=Path, default=None)
+    ap.add_argument("--resume", type=Path, default=None)
+    args = ap.parse_args(argv)
+
+    if args.source == "canarim":
+        if not CANARIM_JSONL.exists():
+            print(f"ERRO: {CANARIM_JSONL} não existe.", file=sys.stderr)
+            return 1
+        posts = load_canarim_outputs(CANARIM_JSONL)
+        source_name = "Canarim-Instruct-PTBR (só outputs)"
+    else:
+        if not BLOGSET_CSV.exists():
+            print(f"ERRO: {BLOGSET_CSV} não existe.", file=sys.stderr)
+            return 1
+        posts = load_blogset(BLOGSET_CSV)
+        source_name = "BlogSet-BR (amostra blogsetbr-exemplos.csv)"
+    if not SYL_CSV.exists():
+        print(f"ERRO: {SYL_CSV} não existe.", file=sys.stderr)
+        return 1
+
+    print(f"Fonte: {source_name}")
+    print(f"Posts carregados: {len(posts)}")
+    train_posts, val_posts = split_texts(posts, n_val=args.n_val_posts,
+                                         seed=args.seed)
+    train_sentences = [s for p in train_posts for s in split_sentences(p)]
+    val_sentences = [s for p in val_posts for s in split_sentences(p)]
+    if args.n_train:
+        train_sentences = train_sentences[:args.n_train]
+    print(f"Frases: treino {len(train_sentences)}, validação "
+          f"{len(val_sentences)} (posts de val fixos, seed {args.seed})")
+    n_train_chars = sum(len(s) for s in train_sentences)
+    n_val_chars = sum(len(s) for s in val_sentences)
+    print(f"Chars: treino {n_train_chars}, validação {n_val_chars}")
+
+    syl_dict = dict(load_words(SYL_CSV))
+    char_vocab, char_to_id, syl_vocab, syl_to_id = text_vocab(
+        train_sentences, syl_dict)
+    val_char_unk = sum(1 for s in val_sentences for ch in s
+                       if ch not in char_to_id)
+    val_char_total = sum(len(s) for s in val_sentences)
+    print(f"Vocab: {len(char_vocab)} chars, {len(syl_vocab)} sílabas; "
+          f"desconhecidos na validação: chars "
+          f"{val_char_unk}/{val_char_total} "
+          f"({val_char_unk / max(val_char_total, 1):.2%})")
+
+    train = build_text_sequences(train_sentences, char_to_id, syl_to_id,
+                                 syl_dict)
+    val = build_text_sequences(val_sentences, char_to_id, syl_to_id,
+                               syl_dict)
+
+    if args.resume:
+        (model, ck_char_vocab, ck_syl_vocab, state, _) = load_checkpoint(
+            args.resume)
+        if ck_char_vocab != char_vocab or ck_syl_vocab != syl_vocab:
+            print("ERRO: o checkpoint não corresponde aos vocabulários "
+                  "do dataset atual.", file=sys.stderr)
+            return 1
+        char_vocab, syl_vocab = ck_char_vocab, ck_syl_vocab
+        print(f"A retomar de {args.resume} (épocas feitas: "
+              f"{state.get('epochs_done', '?')})")
+        start_epoch = state.get("epochs_done", 0)
+    else:
+        model = RNNModel(len(char_vocab), len(syl_vocab),
+                         d=args.d, hidden=args.hidden,
+                         seed=args.train_seed)
+        start_epoch = 0
+    print(f"Modelo: {model.n_params} parâmetros (hidden {args.hidden}, "
+          f"d {args.d})")
+
+    before = evaluate(model, val)
+    samples_before = _samples(model, char_vocab, syl_vocab)
+    print(f"Antes: val loss={before['loss']:.4f} "
+          f"char={before['char_loss']:.4f} acc={before['char_acc']:.3f}",
+          flush=True)
+
+    t0 = time.time()
+    history = train_model(model, train, val, epochs=args.epochs,
+                          batch_size=args.batch_size, lr=args.lr,
+                          seed=args.train_seed)
+    elapsed = time.time() - t0
+    after = evaluate(model, val)
+    samples_after = _samples(model, char_vocab, syl_vocab)
+    print(f"Tempo de treino: {elapsed:.0f}s")
+
+    state = {"epochs_done": start_epoch + args.epochs, "history": history}
+    if args.save:
+        save_checkpoint(model, char_vocab, syl_vocab, args.save,
+                        training_state=state)
+        print(f"Checkpoint guardado em {args.save}")
+
+    report = {
+        "source": source_name,
+        "params": model.n_params, "hidden": args.hidden, "d": args.d,
+        "n_train_sentences": len(train), "n_val_sentences": len(val),
+        "n_train_chars": n_train_chars, "n_val_chars": n_val_chars,
+        "n_char_vocab": len(char_vocab), "n_syl_vocab": len(syl_vocab),
+        "epochs": args.epochs, "lr": args.lr, "elapsed_s": elapsed,
+        "before": before, "after": after, "history": history,
+        "samples_before": samples_before, "samples_after": samples_after,
+    }
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

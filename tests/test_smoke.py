@@ -22,12 +22,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from kinera.checkpoint import load_checkpoint, save_checkpoint
 from kinera.data import (
+    BOS,
+    EOS,
     FALLBACK_WORDS,
+    UNK_SYL,
     build_examples,
     build_vocabs,
     encode_word,
     parse_syllables,
     split_words,
+)
+from kinera.text_data import (
+    build_text_sequences,
+    clean_text,
+    split_sentences,
+    split_texts,
+    text_vocab,
 )
 from kinera.generate import generate
 from kinera.model import HybridModel
@@ -317,3 +327,43 @@ def test_fixed_validation_split():
     assert split_words(words, n_train=30, n_val=20, seed=42) == (train30, val30)
     # Seed diferente muda o split (a seed continua a ter efeito).
     assert split_words(words, n_train=30, n_val=20, seed=7)[1] != val30
+
+
+def test_running_text_cleaning_and_sequences():
+    """Texto corrido (ponto 6): limpeza, split fixo e sequências.
+
+    A limpeza tira HTML/entidades/URLs mas mantém espaço e pontuação
+    — a estrutura da frase é o ponto. O split é fixo ao nível do post
+    e as sequências têm o mesmo formato das da RNN de palavras.
+    """
+    raw = "<p>Oi, tudo bem?&nbsp;Hoje é um dia bom!</p> http://x.com"
+    cleaned = clean_text(raw)
+    assert "<" not in cleaned and "&nbsp;" not in cleaned
+    assert "http" not in cleaned
+    assert "oi, tudo bem?" in cleaned and "hoje é um dia bom!" in cleaned
+    assert split_sentences(
+        "oi, tudo bem com você hoje? hoje é um dia muito bom!") == [
+        "oi, tudo bem com você hoje?", "hoje é um dia muito bom!"]
+    posts = [f"Post número {i}. Frase de teste aqui!" for i in range(10)]
+    tr1, va1 = split_texts(posts, n_val=2, seed=42)
+    tr2, va2 = split_texts(posts, n_val=2, seed=42)
+    assert va1 == va2 and len(va1) == 2
+    assert not (set(tr1) & set(va1))
+    syl_dict = {"casa": ["ca", "sa"], "dia": ["di", "a"]}
+    sents = ["casa dia"]
+    cv, c2i, sv, s2i = text_vocab(sents, syl_dict)
+    assert " " in c2i and BOS in c2i and EOS in c2i
+    seqs = build_text_sequences(sents, c2i, s2i, syl_dict)
+    seq = seqs[0]
+    assert seq["length"] == len("casa dia") + 1
+    # x_in[0] é BOS; y_char prevê cada char da frase e EOS no fim.
+    assert seq["x_in"][0] == c2i[BOS]
+    assert seq["y_char"][-1] == c2i[EOS]
+    assert seq["y_char"][4] == c2i[" "]
+    # A sílaba "ca" é o alvo dos dois primeiros chars; "di" do sexto.
+    assert seq["y_syl"][0] == s2i["ca"]
+    assert seq["y_syl"][5] == s2i["di"]
+    assert seq["y_bound"][0] == 1 and seq["y_bound"][5] == 1
+    # Palavra fora do dicionário -> sílaba <unk>, sem erro.
+    seqs2 = build_text_sequences(["casa zzz"], c2i, s2i, syl_dict)
+    assert seqs2[0]["y_syl"][5] == s2i[UNK_SYL]
