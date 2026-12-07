@@ -21,6 +21,8 @@ __all__ = [
     "sigmoid",
     "binary_cross_entropy",
     "Adam",
+    "rng_state_dict",
+    "restore_rng",
 ]
 
 
@@ -155,3 +157,71 @@ class Adam:
     def zero_grad(self):
         for _, g in self.params:
             g[:] = 0.0
+
+    def state_dict(self):
+        """Estado do otimizador, serializável em JSON: passo t e as
+        estimativas m/v por parâmetro, na ordem de params()."""
+        return {"t": int(self.t),
+                "m": [a.tolist() for a in self.m],
+                "v": [a.tolist() for a in self.v]}
+
+    def load_state_dict(self, state):
+        """Repõe o estado guardado por state_dict(). Levanta
+        ValueError se o estado não bater com estes parâmetros
+        (nº de parâmetros ou shapes diferentes)."""
+        if not isinstance(state, dict):
+            raise ValueError("estado do Adam inválido: não é um dict")
+        m = state.get("m")
+        v = state.get("v")
+        t = state.get("t")
+        if (not isinstance(m, list) or not isinstance(v, list)
+                or len(m) != len(self.params)
+                or len(v) != len(self.params)
+                or not isinstance(t, int) or t < 0):
+            raise ValueError(
+                "estado do Adam inválido: nº de parâmetros ou passo "
+                "não batem com o otimizador")
+        for i, (p, _) in enumerate(self.params):
+            ma = np.array(m[i], dtype=float)
+            va = np.array(v[i], dtype=float)
+            if ma.shape != p.shape or va.shape != p.shape:
+                raise ValueError(
+                    f"estado do Adam inválido: shape de m/v do "
+                    f"parâmetro {i} não bate ({ma.shape} != {p.shape})")
+            self.m[i][:] = ma
+            self.v[i][:] = va
+        self.t = t
+
+
+def _to_jsonable(obj):
+    """Converte ints/arrays do estado do RNG para tipos JSON."""
+    if isinstance(obj, dict):
+        return {k: _to_jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_to_jsonable(v) for v in obj]
+    if isinstance(obj, (np.integer,)):
+        return int(obj)
+    if isinstance(obj, np.ndarray):
+        return obj.tolist()
+    return obj
+
+
+def rng_state_dict(rng):
+    """Estado do gerador aleatório, serializável em JSON.
+
+    Sem isto o resume não é exato: train_epoch embaralha os lotes
+    com este RNG, e recriá-lo da seed repetiria a ordem da época 1
+    em vez de continuar de onde a época anterior parou.
+    """
+    return _to_jsonable(rng.bit_generator.state)
+
+
+def restore_rng(state):
+    """Repõe um RNG a partir de rng_state_dict(). Levanta ValueError
+    se o estado for inválido."""
+    try:
+        rng = np.random.default_rng(0)
+        rng.bit_generator.state = state
+    except Exception as exc:
+        raise ValueError(f"estado do RNG inválido: {exc}") from exc
+    return rng

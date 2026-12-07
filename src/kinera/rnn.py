@@ -56,7 +56,8 @@ __all__ = [
 ]
 
 FORMAT = "kinera.v2.rnn.checkpoint"
-VERSION = 1
+VERSION = 2
+SUPPORTED_VERSIONS = (1, 2)
 CLIP_NORM = 5.0
 
 
@@ -359,11 +360,18 @@ def evaluate(model, seqs, batch_size=256):
 
 
 def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
-                seed=0, verbose=True, weights=(1.0, 0.7, 0.3)):
-    rng = np.random.default_rng(seed)
-    optimizer = nn.Adam(model.params(), lr=lr)
+                seed=0, verbose=True, weights=(1.0, 0.7, 0.3),
+                optimizer=None, rng=None, start_epoch=0):
+    """optimizer/rng/start_epoch existem para o resume exato (ponto 7):
+    quem retoma passa o Adam e o RNG restaurados do checkpoint e a
+    época onde o treino parou; sem eles, cria-se um Adam e um RNG
+    novos da seed, como antes."""
+    if rng is None:
+        rng = np.random.default_rng(seed)
+    if optimizer is None:
+        optimizer = nn.Adam(model.params(), lr=lr)
     history = []
-    for epoch in range(epochs):
+    for epoch in range(start_epoch, start_epoch + epochs):
         tr = train_epoch(model, train, batch_size, optimizer, rng,
                          weights=weights)
         va = evaluate(model, val)
@@ -372,7 +380,7 @@ def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
         history.append(row)
         if verbose:
             print(
-                f"época {epoch + 1}/{epochs} "
+                f"época {epoch + 1}/{start_epoch + epochs} "
                 f"train loss={tr['loss']:.4f} char={tr['char_loss']:.4f} "
                 f"acc={tr['char_acc']:.3f} | "
                 f"val loss={va['loss']:.4f} char={va['char_loss']:.4f} "
@@ -463,7 +471,10 @@ def _vocab_sha256(vocab):
 
 
 def save_checkpoint(model, char_vocab, syl_vocab, path, training_state=None,
-                    metadata=None):
+                    metadata=None, optimizer_state=None, rng_state=None):
+    """Guarda o modelo em JSON (v2: inclui o estado do Adam e do RNG
+    quando passados; sem eles o checkpoint é como o da v1 — carrega,
+    mas o resume recomeça o Adam e o RNG)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
@@ -475,6 +486,8 @@ def save_checkpoint(model, char_vocab, syl_vocab, path, training_state=None,
                    "char_vocab_sha256": _vocab_sha256(char_vocab),
                    "syl_vocab_sha256": _vocab_sha256(syl_vocab)},
         "params": [p.tolist() for p in model.get_params()],
+        "optimizer_state": optimizer_state,
+        "rng_state": rng_state,
         "training_state": training_state or {},
         "metadata": metadata or {},
     }
@@ -496,7 +509,7 @@ def load_checkpoint(path):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if data.get("format") != FORMAT:
         raise ValueError(f"formato inválido: {data.get('format')!r}")
-    if data.get("version") != VERSION:
+    if data.get("version") not in SUPPORTED_VERSIONS:
         raise ValueError(f"versão inválida: {data.get('version')!r}")
     config = data["config"]
     char_vocab = config["char_vocab"]
@@ -517,5 +530,12 @@ def load_checkpoint(path):
             raise ValueError(
                 f"shape de parâmetro diferente: {got.shape} != {want.shape}")
     model.set_params(params)
-    return (model, char_vocab, syl_vocab,
-            data.get("training_state", {}), data.get("metadata", {}))
+    # O estado do Adam/RNG (v2) volta dentro do training_state, para
+    # a assinatura não mudar; checkpoints v1 não o têm e o chamador
+    # recomeça o Adam/RNG como antes.
+    state = dict(data.get("training_state", {}))
+    if data.get("optimizer_state") is not None:
+        state["optimizer_state"] = data["optimizer_state"]
+    if data.get("rng_state") is not None:
+        state["rng_state"] = data["rng_state"]
+    return (model, char_vocab, syl_vocab, state, data.get("metadata", {}))

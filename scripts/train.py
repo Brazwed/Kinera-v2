@@ -15,8 +15,11 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+from kinera import nn  # noqa: E402
 from kinera.checkpoint import load_checkpoint, save_checkpoint  # noqa: E402
 from kinera.data import load_processed  # noqa: E402
 from kinera.generate import generate  # noqa: E402
@@ -82,9 +85,31 @@ def main(argv=None):
                             d=args.d, hidden=args.hidden, ctx=ctx,
                             seed=args.seed,
                             use_syllable=not args.char_only)
+        state = {}
         start_epoch = 0
     print(f"Modelo: {model.n_params} parâmetros "
           f"(char-only: {args.char_only})")
+    # Ponto 7: o resume repõe o Adam e o RNG do checkpoint, para
+    # continuar exatamente onde o treino parou. Sem estado guardado
+    # (checkpoint v1), o Adam e o RNG recomeçam do zero, como antes.
+    optimizer = nn.Adam(model.params(), lr=args.lr)
+    rng = np.random.default_rng(args.seed)
+    if state.get("optimizer_state") is not None:
+        try:
+            optimizer.load_state_dict(state["optimizer_state"])
+        except ValueError as exc:
+            print(f"ERRO: estado do Adam no checkpoint inválido: {exc}",
+                  file=sys.stderr)
+            return 1
+        print(f"Adam restaurado do checkpoint (passo {optimizer.t})")
+    if state.get("rng_state") is not None:
+        try:
+            rng = nn.restore_rng(state["rng_state"])
+        except ValueError as exc:
+            print(f"ERRO: estado do RNG no checkpoint inválido: {exc}",
+                  file=sys.stderr)
+            return 1
+        print("RNG de treino restaurado do checkpoint")
 
     before = evaluate(model, val)
     samples_before = _samples(model, char_vocab, syl_vocab)
@@ -93,7 +118,8 @@ def main(argv=None):
 
     history = train_model(model, train, val, epochs=args.epochs,
                           batch_size=args.batch_size, lr=args.lr,
-                          seed=args.seed)
+                          seed=args.seed, optimizer=optimizer, rng=rng,
+                          start_epoch=start_epoch)
     after = evaluate(model, val)
     samples_after = _samples(model, char_vocab, syl_vocab)
 
@@ -101,7 +127,9 @@ def main(argv=None):
     if args.save:
         save_checkpoint(model, char_vocab, syl_vocab, args.save,
                         training_state=state,
-                        metadata={"char_only": args.char_only})
+                        metadata={"char_only": args.char_only},
+                        optimizer_state=optimizer.state_dict(),
+                        rng_state=nn.rng_state_dict(rng))
         print(f"Checkpoint guardado em {args.save}")
 
     report = {

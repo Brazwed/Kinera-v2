@@ -429,3 +429,90 @@ def test_rnn_generation_temperature_top_k():
     with pytest.raises(ValueError):
         generate_rnn(model, cv, sv, seed_text="ca", max_len=5,
                      temperature=0.8, top_k=0, seed=SEED)
+
+
+def test_adam_state_exact_resume(tmp_path):
+    """Ponto 7: o checkpoint guarda o estado do Adam (m/v/t) e do RNG.
+
+    Um treino contínuo de 2 épocas tem de dar exatamente o mesmo que
+    1 época + guardar + retomar por mais 1 época (mesmos pesos e
+    mesma loss/acc no val). E um checkpoint v1 (sem estado do Adam)
+    continua a carregar — nesse caso o Adam recomeça do zero.
+    """
+    import json
+
+    from kinera import nn
+    from kinera.rnn import (
+        RNNModel,
+        build_rnn_sequences,
+        evaluate as rnn_evaluate,
+    )
+    from kinera.rnn import load_checkpoint as rnn_load_checkpoint
+    from kinera.rnn import save_checkpoint as rnn_save_checkpoint
+    from kinera.rnn import train_model as rnn_train_model
+
+    words = list(FALLBACK_WORDS[:20])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=200)
+    seqs = build_rnn_sequences(words, c2i, s2i)
+    train, val = seqs[:15], seqs[15:]
+
+    def _fresh():
+        model = RNNModel(len(cv), len(sv), d=8, hidden=12, seed=SEED)
+        return model, nn.Adam(model.params(), lr=0.02), \
+            np.random.default_rng(SEED)
+
+    # Contínuo: 2 épocas de uma vez.
+    model_a, opt_a, rng_a = _fresh()
+    rnn_train_model(model_a, train, val, epochs=2, batch_size=8, lr=0.02,
+                    seed=SEED, verbose=False, optimizer=opt_a, rng=rng_a)
+    va = rnn_evaluate(model_a, val)
+
+    # Partido: 1 época, guardar, retomar por mais 1 época.
+    model_b, opt_b, rng_b = _fresh()
+    rnn_train_model(model_b, train, val, epochs=1, batch_size=8, lr=0.02,
+                    seed=SEED, verbose=False, optimizer=opt_b, rng=rng_b)
+    path = tmp_path / "rnn.json"
+    rnn_save_checkpoint(model_b, cv, sv, path,
+                        training_state={"epochs_done": 1},
+                        optimizer_state=opt_b.state_dict(),
+                        rng_state=nn.rng_state_dict(rng_b))
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["version"] == 2
+    assert saved["optimizer_state"]["t"] == opt_b.t > 0
+    model_c, cv2, sv2, state, _ = rnn_load_checkpoint(path)
+    assert cv2 == cv and sv2 == sv and state["epochs_done"] == 1
+    assert "optimizer_state" in state and "rng_state" in state
+    opt_c = nn.Adam(model_c.params(), lr=0.02)
+    opt_c.load_state_dict(state["optimizer_state"])
+    assert opt_c.t == opt_b.t
+    rng_c = nn.restore_rng(state["rng_state"])
+    rnn_train_model(model_c, train, val, epochs=1, batch_size=8, lr=0.02,
+                    seed=SEED, verbose=False, optimizer=opt_c, rng=rng_c,
+                    start_epoch=1)
+    vb = rnn_evaluate(model_c, val)
+
+    # Exato: mesmos pesos e mesmas métricas no val.
+    max_diff = max(float(np.abs(a - b).max())
+                   for a, b in zip(model_a.get_params(),
+                                   model_c.get_params()))
+    assert max_diff == 0.0, f"pesos divergiram: {max_diff}"
+    assert abs(va["char_loss"] - vb["char_loss"]) < 1e-12
+    assert abs(va["char_acc"] - vb["char_acc"]) < 1e-12
+    assert abs(va["loss"] - vb["loss"]) < 1e-12
+
+    # Checkpoint v1 (sem estado do Adam/RNG) continua a carregar.
+    v1 = dict(saved)
+    v1["version"] = 1
+    v1.pop("optimizer_state", None)
+    v1.pop("rng_state", None)
+    path_v1 = tmp_path / "rnn-v1.json"
+    path_v1.write_text(json.dumps(v1), encoding="utf-8")
+    _, _, _, state_v1, _ = rnn_load_checkpoint(path_v1)
+    assert "optimizer_state" not in state_v1
+    assert "rng_state" not in state_v1
+
+    # Estado do Adam com shape errado é rejeitado.
+    bad = opt_c.state_dict()
+    bad["m"] = bad["m"][:-1]
+    with pytest.raises(ValueError):
+        nn.Adam(model_c.params(), lr=0.02).load_state_dict(bad)
