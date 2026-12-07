@@ -1,10 +1,106 @@
 """Treina o modelo mínimo.
 
 Uso:
-    python scripts/train.py --save checkpoints/model.json
+    python scripts/train.py [--epochs 2] [--save checkpoints/model.json]
+                            [--resume checkpoints/model.json] [--char-only]
+                            [--examples 1000] [--lr 0.01] [--seed 0]
 
-TODO: --save / --resume, --epochs, --data.
+Imprime um relatório JSON no fim (loss inicial/final, acurácia e
+amostras geradas antes e depois do treino). O checkpoint só é
+guardado com --save.
 """
 
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from kinera.checkpoint import load_checkpoint, save_checkpoint  # noqa: E402
+from kinera.data import load_processed  # noqa: E402
+from kinera.generate import generate  # noqa: E402
+from kinera.model import HybridModel  # noqa: E402
+from kinera.train import evaluate, train_model  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "data" / "processed"
+
+PROMPTS = ["co", "ca", "por", "a", "mo"]
+
+
+def _samples(model, char_vocab, syl_vocab, seed=0):
+    return [generate(model, char_vocab, syl_vocab, seed_text=p,
+                     max_len=20, temperature=0.8, seed=seed + i)
+            for i, p in enumerate(PROMPTS)]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Treina o Kinera v2 mínimo.")
+    ap.add_argument("--data", type=Path, default=DATA_DIR)
+    ap.add_argument("--epochs", type=int, default=2)
+    ap.add_argument("--lr", type=float, default=0.01)
+    ap.add_argument("--batch-size", type=int, default=64)
+    ap.add_argument("--hidden", type=int, default=64)
+    ap.add_argument("--d", type=int, default=32)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--char-only", action="store_true",
+                    help="Baseline só-char, sem os heads de sílaba.")
+    ap.add_argument("--save", type=Path, default=None)
+    ap.add_argument("--resume", type=Path, default=None)
+    args = ap.parse_args(argv)
+
+    if not (args.data / "dataset.json").exists():
+        print(f"ERRO: {args.data / 'dataset.json'} não existe.", file=sys.stderr)
+        print("Corra primeiro: python scripts/build_dataset.py", file=sys.stderr)
+        return 1
+    ctx, char_vocab, syl_vocab, train, val = load_processed(args.data)
+    print(f"Treino: {train['x_char'].shape[0]} posições, "
+          f"validação: {val['x_char'].shape[0]} posições")
+    print(f"Vocab: {len(char_vocab)} chars, {len(syl_vocab)} sílabas")
+
+    if args.resume:
+        model, char_vocab, syl_vocab, state, _ = load_checkpoint(
+            args.resume, HybridModel)
+        print(f"A retomar de {args.resume} (épocas feitas: "
+              f"{state.get('epochs_done', '?')})")
+        start_epoch = state.get("epochs_done", 0)
+    else:
+        model = HybridModel(len(char_vocab), len(syl_vocab),
+                            d=args.d, hidden=args.hidden, ctx=ctx,
+                            seed=args.seed,
+                            use_syllable=not args.char_only)
+        start_epoch = 0
+    print(f"Modelo: {model.n_params} parâmetros "
+          f"(char-only: {args.char_only})")
+
+    before = evaluate(model, val)
+    samples_before = _samples(model, char_vocab, syl_vocab)
+    print(f"Antes: val loss={before['loss']:.4f} "
+          f"char={before['char_loss']:.4f} acc={before['char_acc']:.3f}")
+
+    history = train_model(model, train, val, epochs=args.epochs,
+                          batch_size=args.batch_size, lr=args.lr,
+                          seed=args.seed)
+    after = evaluate(model, val)
+    samples_after = _samples(model, char_vocab, syl_vocab)
+
+    state = {"epochs_done": start_epoch + args.epochs, "history": history}
+    if args.save:
+        save_checkpoint(model, char_vocab, syl_vocab, args.save,
+                        training_state=state,
+                        metadata={"char_only": args.char_only})
+        print(f"Checkpoint guardado em {args.save}")
+
+    report = {
+        "params": model.n_params, "char_only": args.char_only,
+        "epochs": args.epochs, "lr": args.lr,
+        "before": before, "after": after, "history": history,
+        "samples_before": samples_before, "samples_after": samples_after,
+    }
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
+
+
 if __name__ == "__main__":
-    raise SystemExit("TODO: implementar o treino mínimo")
+    raise SystemExit(main())
