@@ -61,6 +61,9 @@ def main(argv=None):
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--d", type=int, default=32)
+    ap.add_argument("--syl-weight", type=float, default=0.7,
+                    help="Peso do head de sílaba na loss "
+                         "(char 1.0, boundary 0.3 fixos).")
     ap.add_argument("--train-seed", type=int, default=0)
     ap.add_argument("--save", type=Path, default=None)
     ap.add_argument("--resume", type=Path, default=None)
@@ -126,9 +129,12 @@ def main(argv=None):
           flush=True)
 
     t0 = time.time()
+    weights = (1.0, args.syl_weight, 0.3)
+    print(f"Loss weights: char 1.0, sílaba {args.syl_weight}, "
+          f"boundary 0.3", flush=True)
     history = train_model(model, train, val, epochs=args.epochs,
                           batch_size=args.batch_size, lr=args.lr,
-                          seed=args.train_seed)
+                          seed=args.train_seed, weights=weights)
     elapsed = time.time() - t0
     after = evaluate(model, val)
     samples_after = _samples(model, char_vocab, syl_vocab)
@@ -142,6 +148,7 @@ def main(argv=None):
 
     report = {
         "params": model.n_params, "hidden": args.hidden, "d": args.d,
+        "syl_weight": args.syl_weight,
         "n_train_words": len(train), "n_val_words": len(val),
         "epochs": args.epochs, "lr": args.lr, "elapsed_s": elapsed,
         "before": before, "after": after, "history": history,

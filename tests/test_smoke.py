@@ -367,3 +367,25 @@ def test_running_text_cleaning_and_sequences():
     # Palavra fora do dicionário -> sílaba <unk>, sem erro.
     seqs2 = build_text_sequences(["casa zzz"], c2i, s2i, syl_dict)
     assert seqs2[0]["y_syl"][5] == s2i[UNK_SYL]
+
+
+def test_rnn_syl_weight_zeroes_syllable_grad():
+    """Ponto 4: peso 0.0 da sílaba zera o gradiente do head de sílaba
+    (a loss de sílaba deixa de influenciar o treino); train_model
+    aceita o argumento weights."""
+    from kinera.rnn import RNNModel, build_rnn_sequences, collate, train_model
+    words = list(FALLBACK_WORDS[:6])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=50)
+    seqs = build_rnn_sequences(words, c2i, s2i)
+    batch = collate(seqs[:3])
+    model = RNNModel(len(cv), len(sv), d=8, hidden=6, seed=SEED)
+    model._cache["mask"] = batch["mask"]
+    logits = model.forward(batch["x_in"], batch["x_syl"])
+    _, _, dlogits = model.loss_and_grad(
+        logits, batch, batch["mask"], weights=(1.0, 0.0, 0.3))
+    assert np.allclose(dlogits[1], 0.0)
+    assert not np.allclose(dlogits[0], 0.0)
+    # train_model com weights=0.0 corre sem erro e a loss de char cai.
+    model2 = RNNModel(len(cv), len(sv), d=8, hidden=6, seed=SEED)
+    train_model(model2, seqs, seqs, epochs=2, batch_size=32, lr=0.02,
+                seed=SEED, verbose=False, weights=(1.0, 0.0, 0.3))

@@ -325,7 +325,8 @@ def _batches(seqs, batch_size, rng):
         yield [seqs[j] for j in order[i:i + batch_size]]
 
 
-def train_epoch(model, seqs, batch_size, optimizer, rng):
+def train_epoch(model, seqs, batch_size, optimizer, rng,
+                weights=(1.0, 0.7, 0.3)):
     totals, n_batches = {}, 0
     for batch_seqs in _batches(seqs, batch_size, rng):
         batch = collate(batch_seqs)
@@ -333,7 +334,8 @@ def train_epoch(model, seqs, batch_size, optimizer, rng):
         model._cache["mask"] = batch["mask"]
         logits = model.forward(batch["x_in"], batch["x_syl"])
         _, losses, dlogits = model.loss_and_grad(logits, batch,
-                                                 batch["mask"])
+                                                 batch["mask"],
+                                                 weights=weights)
         model.backward(dlogits, batch["mask"])
         clip_grads(model)
         optimizer.step()
@@ -357,12 +359,13 @@ def evaluate(model, seqs, batch_size=256):
 
 
 def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
-                seed=0, verbose=True):
+                seed=0, verbose=True, weights=(1.0, 0.7, 0.3)):
     rng = np.random.default_rng(seed)
     optimizer = nn.Adam(model.params(), lr=lr)
     history = []
     for epoch in range(epochs):
-        tr = train_epoch(model, train, batch_size, optimizer, rng)
+        tr = train_epoch(model, train, batch_size, optimizer, rng,
+                         weights=weights)
         va = evaluate(model, val)
         row = {"epoch": epoch + 1, **{f"train_{k}": v for k, v in tr.items()},
                **{f"val_{k}": v for k, v in va.items()}}
