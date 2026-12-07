@@ -60,8 +60,18 @@ def main(argv=None):
     print(f"Vocab: {len(char_vocab)} chars, {len(syl_vocab)} sílabas")
 
     if args.resume:
-        model, char_vocab, syl_vocab, state, _ = load_checkpoint(
-            args.resume, HybridModel)
+        (model, checkpoint_char_vocab, checkpoint_syl_vocab, state, _) = (
+            load_checkpoint(args.resume, HybridModel))
+        if (checkpoint_char_vocab != char_vocab
+                or checkpoint_syl_vocab != syl_vocab
+                or model.ctx != ctx):
+            print("ERRO: o checkpoint não corresponde aos vocabulários/contexto "
+                  "do dataset atual. Reconstrua o dataset e treine um modelo "
+                  "novo, ou use dados compatíveis com o checkpoint.",
+                  file=sys.stderr)
+            return 1
+        char_vocab = checkpoint_char_vocab
+        syl_vocab = checkpoint_syl_vocab
         print(f"A retomar de {args.resume} (épocas feitas: "
               f"{state.get('epochs_done', '?')})")
         start_epoch = state.get("epochs_done", 0)
