@@ -135,6 +135,15 @@ def main(argv=None):
         print("ERRO: --epochs tem de ser > 0.", file=sys.stderr)
         return 1
 
+    # Revisão da main (P2): --syl-weight negativo maximiza a loss da
+    # sílaba em silêncio (o gradiente desse head inverte-se) enquanto
+    # a loss total cai — treino errado sem erro nenhum. Não há teto
+    # imposto: pesos positivos grandes são hiperparâmetros legítimos
+    # (a pesquisa usou 1,0); só o negativo inverte o objetivo.
+    if args.syl_weight < 0:
+        print("ERRO: --syl-weight tem de ser >= 0.", file=sys.stderr)
+        return 1
+
     if not RAW_CSV.exists():
         print(f"ERRO: {RAW_CSV} não existe.", file=sys.stderr)
         return 1

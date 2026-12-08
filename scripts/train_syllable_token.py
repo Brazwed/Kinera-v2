@@ -85,6 +85,13 @@ def main(argv=None):
     ap.add_argument("--save", type=Path, default=None)
     args = ap.parse_args(argv)
 
+    # Revisão da main (P2): os outros três scripts de treino já
+    # rejeitam --epochs <= 0; este não validava — 0 corria zero épocas
+    # em silêncio e guardava um checkpoint sem treinar nada.
+    if args.epochs <= 0:
+        print("ERRO: --epochs tem de ser > 0.", file=sys.stderr)
+        return 1
+
     if not RAW_CSV.exists():
         print(f"ERRO: {RAW_CSV} não existe.", file=sys.stderr)
         return 1
