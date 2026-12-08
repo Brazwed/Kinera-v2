@@ -1230,12 +1230,21 @@ def test_syl_weight_negative_rejected(capsys):
     sem erro nenhum. A validação corre logo após o parse, antes de
     qualquer leitura de ficheiro, por isso o teste não precisa do
     dataset local. Pesos positivos grandes não são rejeitados: são
-    hiperparâmetros legítimos (a pesquisa usou 1,0)."""
+    hiperparâmetros legítimos (a pesquisa usou 1,0).
+    Revisão do PR #8 (P2): nan/inf/-inf também têm de ser
+    rejeitados — NaN < 0 é falso, por isso o NaN passava pela
+    validação antiga e contaminava a loss."""
     train_rnn = _load_script("train_rnn.py")
     assert train_rnn.main(["--syl-weight", "-1"]) == 1
     assert "--syl-weight" in capsys.readouterr().err
     assert train_rnn.main(["--syl-weight", "-0.5"]) == 1
     assert "--syl-weight" in capsys.readouterr().err
+    # Forma --syl-weight=<valor>: com espaço, o "-inf" é comido
+    # pelo argparse (exit 2) antes de chegar à validação — também
+    # rejeitado, mas não é o caminho que este teste cobre.
+    for bad in ("nan", "inf", "-inf"):
+        assert train_rnn.main([f"--syl-weight={bad}"]) == 1
+        assert "--syl-weight" in capsys.readouterr().err
 
 
 def test_syllable_token_epochs_zero_rejected(capsys):
@@ -1374,6 +1383,15 @@ def test_text_rnn_syl_weight_flag(tmp_path, capsys):
     assert "--syl-weight" in capsys.readouterr().err
     assert mod.main(["--syl-weight", "-0.5"]) == 1
     assert "--syl-weight" in capsys.readouterr().err
+    # Revisão do PR #8 (P2): nan/inf/-inf também — NaN < 0 é falso,
+    # por isso o NaN passava pela validação antiga e contaminava
+    # a loss.
+    # Forma --syl-weight=<valor>: com espaço, o "-inf" é comido
+    # pelo argparse (exit 2) antes de chegar à validação — também
+    # rejeitado, mas não é o caminho que este teste cobre.
+    for bad in ("nan", "inf", "-inf"):
+        assert mod.main([f"--syl-weight={bad}"]) == 1
+        assert "--syl-weight" in capsys.readouterr().err
     # 0.3: corre, e o relatório regista o peso e a loss total com ele.
     ckpt = tmp_path / "text.json"
     assert mod.main(["--n-train", "10", "--n-val-posts", "2",
@@ -1386,6 +1404,53 @@ def test_text_rnn_syl_weight_flag(tmp_path, capsys):
     expect = (after["char_loss"] + 0.3 * after["syl_loss"]
               + 0.3 * after["bound_loss"])
     assert abs(after["loss"] - expect) < 1e-9
+
+
+def test_resume_restores_syl_weight_when_omitted(tmp_path, capsys):
+    """Revisão do PR #8 (P2): treino com --syl-weight 0.3 guarda
+    (1.0, 0.3, 0.3) no checkpoint; retomar sem repetir a flag caía
+    no default 0.7 e era rejeitado por incompatibilidade — agora o
+    peso guardado é restaurado e o resume funciona. Um valor
+    explícito diferente do guardado continua a ser rejeitado.
+    Cobre train_rnn.py e train_text_rnn.py, que tinham o mesmo
+    bug. Corre sobre dados sintéticos em tmp_path."""
+    # train_rnn.py
+    train_rnn = _load_train_rnn_with_synthetic_csv(tmp_path)
+    ckpt = tmp_path / "rnn.json"
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--syl-weight", "0.3",
+                           "--save", str(ckpt)]) == 0
+    capsys.readouterr()
+    # Sem flag: retoma, e o relatório regista o peso restaurado.
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt),
+                           "--save", str(tmp_path / "rnn2.json")]) == 0
+    assert _report_json(capsys.readouterr().out)["syl_weight"] == 0.3
+    # Explícito diferente do guardado: continua a ser rejeitado.
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt),
+                           "--syl-weight", "0.7"]) == 1
+    # Explícito igual ao guardado: retoma.
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt),
+                           "--syl-weight", "0.3"]) == 0
+    # train_text_rnn.py
+    text_rnn = _load_train_text_rnn_with_synthetic_data(tmp_path)
+    ckpt_tx = tmp_path / "text.json"
+    assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                          "--epochs", "1", "--syl-weight", "0.3",
+                          "--save", str(ckpt_tx)]) == 0
+    capsys.readouterr()
+    assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                          "--epochs", "1", "--resume", str(ckpt_tx),
+                          "--save", str(tmp_path / "text2.json")]) == 0
+    assert _report_json(capsys.readouterr().out)["syl_weight"] == 0.3
+    assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                          "--epochs", "1", "--resume", str(ckpt_tx),
+                          "--syl-weight", "0.7"]) == 1
+    assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                          "--epochs", "1", "--resume", str(ckpt_tx),
+                          "--syl-weight", "0.3"]) == 0
 
 
 def test_report_records_restored_lr_on_resume(tmp_path, capsys):

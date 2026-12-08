@@ -19,6 +19,7 @@ Imprime um relatório JSON no fim. O checkpoint só é guardado com --save.
 
 import argparse
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -42,6 +43,7 @@ from kinera.text_data import (  # noqa: E402
     build_text_sequences,
     load_blogset,
     load_canarim_outputs,
+    load_canarim_qa,
     split_sentences,
     split_texts,
     text_vocab,
@@ -50,6 +52,8 @@ from kinera.text_data import (  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 BLOGSET_CSV = ROOT / "data" / "raw" / "blogset" / "blogsetbr-exemplos.csv"
 CANARIM_JSONL = ROOT / "data" / "raw" / "canarim" / "canarim-outputs.jsonl"
+CANARIM_QA_JSONL = (ROOT / "data" / "raw" / "canarim"
+                    / "canarim-instruct-5000.jsonl")
 SYL_CSV = ROOT / "data" / "raw" / "silabas_pt" / "syls.csv"
 
 PROMPTS = ["o ", "a ", "o computador ", "hoje ", "eu "]
@@ -112,9 +116,11 @@ def _resume_compat_error(state, batch_size, weights=None, split=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Treina a RNN em texto corrido.")
     ap.add_argument("--epochs", type=int, default=2)
-    ap.add_argument("--source", choices=["blogset", "canarim"],
+    ap.add_argument("--source", choices=["blogset", "canarim",
+                                          "canarim-qa"],
                     default="blogset",
-                    help="Fonte do texto corrido (canarim é secundária).")
+                    help="Fonte do texto corrido (canarim é secundária; "
+                         "canarim-qa é o piloto pergunta-resposta).")
     ap.add_argument("--csv", type=Path, default=BLOGSET_CSV,
                     help="CSV do BlogSet-BR a usar (omissão: a amostra "
                          "blogsetbr-exemplos.csv).")  # noqa: E501
@@ -126,9 +132,11 @@ def main(argv=None):
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--d", type=int, default=32)
-    ap.add_argument("--syl-weight", type=float, default=0.7,
+    ap.add_argument("--syl-weight", type=float, default=None,
                     help="Peso do head de sílaba na loss "
-                         "(char 1.0, boundary 0.3 fixos).")
+                         "(char 1.0, boundary 0.3 fixos). Omissão: "
+                         "0.7 num treino novo, ou o peso guardado "
+                         "no checkpoint num resume.")
     ap.add_argument("--train-seed", type=int, default=0)
     ap.add_argument("--temperature", type=float, default=0.8,
                     help="Temperatura das amostras geradas no relatório "
@@ -159,8 +167,15 @@ def main(argv=None):
     # estava preso no peso 0.7 — o modelo de palavras achou 0.3
     # melhor — por isso o peso passa a ser configurável, com o mesmo
     # default 0.7.
-    if args.syl_weight < 0:
-        print("ERRO: --syl-weight tem de ser >= 0.", file=sys.stderr)
+    # Revisão do PR #8 (P2): NaN/inf passam por `x < 0` (NaN < 0 é
+    # falso) e contaminavam a loss. O valor tem de ser finito.
+    # O default é None: só se valida aqui quando o utilizador
+    # informou a flag — o valor omitido resolve-se depois do
+    # resume (peso guardado) ou em 0.7 (treino novo), ver abaixo.
+    if args.syl_weight is not None and (
+            not math.isfinite(args.syl_weight) or args.syl_weight < 0):
+        print("ERRO: --syl-weight tem de ser finito e >= 0.",
+              file=sys.stderr)
         return 1
     if args.save_every < 0:
         print("ERRO: --save-every tem de ser >= 0 (0 = desligado).",
@@ -187,6 +202,13 @@ def main(argv=None):
             return 1
         posts = load_canarim_outputs(CANARIM_JSONL)
         source_name = "Canarim-Instruct-PTBR (só outputs)"
+    elif args.source == "canarim-qa":
+        if not CANARIM_QA_JSONL.exists():
+            print(f"ERRO: {CANARIM_QA_JSONL} não existe.", file=sys.stderr)
+            return 1
+        posts = load_canarim_qa(CANARIM_QA_JSONL)
+        source_name = ("Canarim-Instruct-PTBR (pergunta-resposta, "
+                       "piloto)")
     else:
         if not args.csv.exists():
             print(f"ERRO: {args.csv} não existe.", file=sys.stderr)
@@ -201,8 +223,15 @@ def main(argv=None):
     print(f"Posts carregados: {len(posts)}")
     train_posts, val_posts = split_texts(posts, n_val=args.n_val_posts,
                                          seed=args.seed)
-    train_sentences = [s for p in train_posts for s in split_sentences(p)]
-    val_sentences = [s for p in val_posts for s in split_sentences(p)]
+    if args.source == "canarim-qa":
+        # Piloto pergunta-resposta: cada exemplo é UMA sequência
+        # (pergunta -> resposta juntas). Partir em frases destruía
+        # a estrutura que o piloto quer testar.
+        train_sentences = list(train_posts)
+        val_sentences = list(val_posts)
+    else:
+        train_sentences = [s for p in train_posts for s in split_sentences(p)]
+        val_sentences = [s for p in val_posts for s in split_sentences(p)]
     if args.n_train:
         train_sentences = train_sentences[:args.n_train]
     # Identidade do conjunto de treino (revisão PR #2): o fingerprint
@@ -279,6 +308,20 @@ def main(argv=None):
         state = {}
         mid_epoch = None
         start_epoch = 0
+    # Revisão do PR #8 (P2): --syl-weight omitido num resume não
+    # pode cair no default 0.7 e ser rejeitado por incompatibilidade
+    # com um checkpoint treinado com 0.3 — o checkpoint manda. Sem
+    # peso guardado (checkpoint v1) ou sem resume, vale o default
+    # 0.7. Um valor explícito diferente do guardado continua a ser
+    # rejeitado em _resume_compat_error(), abaixo.
+    if args.syl_weight is None:
+        saved_weights = state.get("weights")
+        if saved_weights is not None:
+            args.syl_weight = float(saved_weights[1])
+            print(f"--syl-weight restaurado do checkpoint: "
+                  f"{args.syl_weight}")
+        else:
+            args.syl_weight = 0.7
     # Ponto 7: o resume repõe o Adam e o RNG do checkpoint, para
     # continuar exatamente onde o treino parou (sem estado guardado,
     # checkpoint v1, recomeçam do zero, como antes). O lr guardado

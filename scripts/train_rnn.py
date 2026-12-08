@@ -17,6 +17,7 @@ guardado com --save.
 
 import argparse
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -113,9 +114,11 @@ def main(argv=None):
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--d", type=int, default=32)
-    ap.add_argument("--syl-weight", type=float, default=0.7,
+    ap.add_argument("--syl-weight", type=float, default=None,
                     help="Peso do head de sílaba na loss "
-                         "(char 1.0, boundary 0.3 fixos).")
+                         "(char 1.0, boundary 0.3 fixos). Omissão: "
+                         "0.7 num treino novo, ou o peso guardado "
+                         "no checkpoint num resume.")
     ap.add_argument("--temperature", type=float, default=0.8,
                     help="Temperatura das amostras geradas no relatório "
                          "(<= 0 = ganancioso).")
@@ -140,8 +143,15 @@ def main(argv=None):
     # a loss total cai — treino errado sem erro nenhum. Não há teto
     # imposto: pesos positivos grandes são hiperparâmetros legítimos
     # (a pesquisa usou 1,0); só o negativo inverte o objetivo.
-    if args.syl_weight < 0:
-        print("ERRO: --syl-weight tem de ser >= 0.", file=sys.stderr)
+    # Revisão do PR #8 (P2): NaN/inf passam por `x < 0` (NaN < 0 é
+    # falso) e contaminavam a loss. O valor tem de ser finito.
+    # O default é None: só se valida aqui quando o utilizador
+    # informou a flag — o valor omitido resolve-se depois do
+    # resume (peso guardado) ou em 0.7 (treino novo), ver abaixo.
+    if args.syl_weight is not None and (
+            not math.isfinite(args.syl_weight) or args.syl_weight < 0):
+        print("ERRO: --syl-weight tem de ser finito e >= 0.",
+              file=sys.stderr)
         return 1
 
     if not RAW_CSV.exists():
@@ -218,6 +228,21 @@ def main(argv=None):
                          seed=args.train_seed)
         state = {}
         start_epoch = 0
+    # Revisão do PR #8 (P2): --syl-weight omitido num resume não
+    # pode cair no default 0.7 e ser rejeitado por incompatibilidade
+    # com um checkpoint treinado com 0.3 — o checkpoint manda. Sem
+    # peso guardado (checkpoint v1) ou sem resume, vale o default
+    # 0.7. Um valor explícito diferente do guardado continua a ser
+    # rejeitado em _resume_compat_error(), abaixo. Mesmo bug que
+    # no train_text_rnn.py, corrigido nos dois.
+    if args.syl_weight is None:
+        saved_weights = state.get("weights")
+        if saved_weights is not None:
+            args.syl_weight = float(saved_weights[1])
+            print(f"--syl-weight restaurado do checkpoint: "
+                  f"{args.syl_weight}")
+        else:
+            args.syl_weight = 0.7
     # Ponto 7: o resume repõe o Adam e o RNG do checkpoint, para
     # continuar exatamente onde o treino parou. Sem estado guardado
     # (checkpoint v1), o Adam e o RNG recomeçam do zero, como antes.
