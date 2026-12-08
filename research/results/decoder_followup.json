@@ -1,0 +1,335 @@
+{
+  "dataset": "silabas-pt",
+  "accepted_words": 149340,
+  "split_seed": 42,
+  "settings": {
+    "n_train": 20000,
+    "n_val": 2000,
+    "epochs": 6,
+    "contexts": [
+      4
+    ],
+    "training_seeds": [
+      17,
+      29,
+      41
+    ],
+    "hidden": 64,
+    "d": 32,
+    "batch_size": 64,
+    "lr": 0.01,
+    "samples": 500,
+    "max_len": 24,
+    "prefix_length": 3,
+    "sample_selection": "first unique validation prefixes; words with unseen characters skipped",
+    "prefixes_are_unique": true
+  },
+  "results": [
+    {
+      "ctx": 4,
+      "training_seed": 17,
+      "parameters": 92140,
+      "val_char_loss": 1.9791024608432437,
+      "val_char_accuracy": 0.3767076705444761,
+      "val_syllable_loss": 3.4379610685353343,
+      "val_boundary_loss": 0.12158222122729473,
+      "last_epoch": {
+        "epoch": 6,
+        "train_char_loss": 1.950514405833455,
+        "train_char_acc": 0.38585284842845324,
+        "train_syl_loss": 3.2114310536650232,
+        "train_bound_loss": 0.12270096862391432,
+        "train_loss": 4.235326433986136,
+        "val_char_loss": 1.9791024608432437,
+        "val_char_acc": 0.3767076705444761,
+        "val_syl_loss": 3.4379610685353343,
+        "val_bound_loss": 0.12158222122729473,
+        "val_loss": 4.422149875186166
+      },
+      "decoders": [
+        {
+          "mode": "existing_generator_PAD_and_current_boundary",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.016,
+          "exact_target_rate": 0.004,
+          "eos_rate": 0.144,
+          "truncation_rate": 0.856,
+          "mean_generated_chars": 21.188
+        },
+        {
+          "mode": "aligned_boundary_PAD_initial_syllable",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.006,
+          "exact_target_rate": 0.004,
+          "eos_rate": 0.072,
+          "truncation_rate": 0.928,
+          "mean_generated_chars": 22.578
+        },
+        {
+          "mode": "aligned_boundary_oracle_initial_syllable",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.026,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.572,
+          "truncation_rate": 0.428,
+          "mean_generated_chars": 14.238
+        },
+        {
+          "mode": "aligned_boundary_lexicon_majority_initial_syllable",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.024,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.56,
+          "truncation_rate": 0.44,
+          "mean_generated_chars": 14.496,
+          "mean_state_consensus": 0.8492910669014707,
+          "mean_matching_lexicon_words": 180.176
+        },
+        {
+          "mode": "lexicon_MAP_raw_sum_logprob",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.056,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 2.112,
+          "mean_eligible_lexicon_candidates": 180.142,
+          "coverage_rate": 1.0
+        },
+        {
+          "mode": "lexicon_MAP_length_norm_alpha_0_5",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.052,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 2.956,
+          "mean_eligible_lexicon_candidates": 180.142,
+          "coverage_rate": 1.0
+        },
+        {
+          "mode": "lexicon_MAP_length_norm_alpha_1",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.052,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 4.732,
+          "mean_eligible_lexicon_candidates": 180.142,
+          "coverage_rate": 1.0
+        }
+      ]
+    },
+    {
+      "ctx": 4,
+      "training_seed": 29,
+      "parameters": 92140,
+      "val_char_loss": 1.9745972626781476,
+      "val_char_accuracy": 0.388619321779044,
+      "val_syllable_loss": 3.418284274657412,
+      "val_boundary_loss": 0.12181685009061312,
+      "last_epoch": {
+        "epoch": 6,
+        "train_char_loss": 1.9567934052982388,
+        "train_char_acc": 0.3848937870485249,
+        "train_syl_loss": 3.2114579506839442,
+        "train_bound_loss": 0.12304871043630025,
+        "train_loss": 4.241728583907899,
+        "val_char_loss": 1.9745972626781476,
+        "val_char_acc": 0.388619321779044,
+        "val_syl_loss": 3.418284274657412,
+        "val_bound_loss": 0.12181685009061312,
+        "val_loss": 4.403941309965521
+      },
+      "decoders": [
+        {
+          "mode": "existing_generator_PAD_and_current_boundary",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.004,
+          "exact_target_rate": 0.002,
+          "eos_rate": 0.006,
+          "truncation_rate": 0.994,
+          "mean_generated_chars": 23.868
+        },
+        {
+          "mode": "aligned_boundary_PAD_initial_syllable",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.004,
+          "exact_target_rate": 0.002,
+          "eos_rate": 0.008,
+          "truncation_rate": 0.992,
+          "mean_generated_chars": 23.84
+        },
+        {
+          "mode": "aligned_boundary_oracle_initial_syllable",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.032,
+          "exact_target_rate": 0.002,
+          "eos_rate": 0.602,
+          "truncation_rate": 0.398,
+          "mean_generated_chars": 14.604
+        },
+        {
+          "mode": "aligned_boundary_lexicon_majority_initial_syllable",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.028,
+          "exact_target_rate": 0.002,
+          "eos_rate": 0.616,
+          "truncation_rate": 0.384,
+          "mean_generated_chars": 14.538,
+          "mean_state_consensus": 0.8492910669014707,
+          "mean_matching_lexicon_words": 180.176
+        },
+        {
+          "mode": "lexicon_MAP_raw_sum_logprob",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.052,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 2.116,
+          "mean_eligible_lexicon_candidates": 180.142,
+          "coverage_rate": 1.0
+        },
+        {
+          "mode": "lexicon_MAP_length_norm_alpha_0_5",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.048,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 2.968,
+          "mean_eligible_lexicon_candidates": 180.142,
+          "coverage_rate": 1.0
+        },
+        {
+          "mode": "lexicon_MAP_length_norm_alpha_1",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.038,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 4.466,
+          "mean_eligible_lexicon_candidates": 180.142,
+          "coverage_rate": 1.0
+        }
+      ]
+    },
+    {
+      "ctx": 4,
+      "training_seed": 41,
+      "parameters": 92140,
+      "val_char_loss": 1.9558857136493937,
+      "val_char_accuracy": 0.38277169396961064,
+      "val_syllable_loss": 3.4338682079214182,
+      "val_boundary_loss": 0.12182282502222472,
+      "last_epoch": {
+        "epoch": 6,
+        "train_char_loss": 1.9553766367462166,
+        "train_char_acc": 0.38327929910591196,
+        "train_syl_loss": 3.210926629881688,
+        "train_bound_loss": 0.12248741274619634,
+        "train_loss": 4.23977150148726,
+        "val_char_loss": 1.9558857136493937,
+        "val_char_acc": 0.38277169396961064,
+        "val_syl_loss": 3.4338682079214182,
+        "val_bound_loss": 0.12182282502222472,
+        "val_loss": 4.396140306701052
+      },
+      "decoders": [
+        {
+          "mode": "existing_generator_PAD_and_current_boundary",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.012,
+          "exact_target_rate": 0.002,
+          "eos_rate": 0.038,
+          "truncation_rate": 0.962,
+          "mean_generated_chars": 23.168
+        },
+        {
+          "mode": "aligned_boundary_PAD_initial_syllable",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.012,
+          "exact_target_rate": 0.002,
+          "eos_rate": 0.032,
+          "truncation_rate": 0.968,
+          "mean_generated_chars": 23.284
+        },
+        {
+          "mode": "aligned_boundary_oracle_initial_syllable",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.038,
+          "exact_target_rate": 0.004,
+          "eos_rate": 0.58,
+          "truncation_rate": 0.42,
+          "mean_generated_chars": 13.824
+        },
+        {
+          "mode": "aligned_boundary_lexicon_majority_initial_syllable",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 0.032,
+          "exact_target_rate": 0.004,
+          "eos_rate": 0.598,
+          "truncation_rate": 0.402,
+          "mean_generated_chars": 13.578,
+          "mean_state_consensus": 0.8492910669014707,
+          "mean_matching_lexicon_words": 180.176
+        },
+        {
+          "mode": "lexicon_MAP_raw_sum_logprob",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.044,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 2.092,
+          "mean_eligible_lexicon_candidates": 180.142,
+          "coverage_rate": 1.0
+        },
+        {
+          "mode": "lexicon_MAP_length_norm_alpha_0_5",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.032,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 2.824,
+          "mean_eligible_lexicon_candidates": 180.142,
+          "coverage_rate": 1.0
+        },
+        {
+          "mode": "lexicon_MAP_length_norm_alpha_1",
+          "count": 500,
+          "unique_prefixes": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.038,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 4.638,
+          "mean_eligible_lexicon_candidates": 180.142,
+          "coverage_rate": 1.0
+        }
+      ]
+    }
+  ]
+}

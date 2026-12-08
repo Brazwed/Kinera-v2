@@ -1,0 +1,426 @@
+{
+  "dataset": "silabas-pt",
+  "accepted_words": 149340,
+  "split_seed": 42,
+  "settings": {
+    "n_train": 20000,
+    "n_val": 2000,
+    "epochs": 6,
+    "contexts": [
+      4,
+      8
+    ],
+    "training_seeds": [
+      17,
+      29,
+      41
+    ],
+    "hidden": 64,
+    "d": 32,
+    "batch_size": 64,
+    "lr": 0.01,
+    "samples": 500,
+    "max_len": 24,
+    "prefix_length": 2,
+    "sample_selection": "first 500 validation words; 135 distinct two-character starts",
+    "unique_prefixes_in_sample": 135
+  },
+  "results": [
+    {
+      "ctx": 4,
+      "training_seed": 17,
+      "parameters": 92140,
+      "val_char_loss": 1.9791024608432437,
+      "val_char_accuracy": 0.3767076705444761,
+      "val_syllable_loss": 3.4379610685353343,
+      "val_boundary_loss": 0.12158222122729473,
+      "last_epoch": {
+        "epoch": 6,
+        "train_char_loss": 1.950514405833455,
+        "train_char_acc": 0.38585284842845324,
+        "train_syl_loss": 3.2114310536650232,
+        "train_bound_loss": 0.12270096862391432,
+        "train_loss": 4.235326433986136,
+        "val_char_loss": 1.9791024608432437,
+        "val_char_acc": 0.3767076705444761,
+        "val_syl_loss": 3.4379610685353343,
+        "val_bound_loss": 0.12158222122729473,
+        "val_loss": 4.422149875186166
+      },
+      "decoders": [
+        {
+          "mode": "existing_generator_PAD_and_current_boundary",
+          "count": 500,
+          "lexicon_hit_rate": 0.048,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.264,
+          "truncation_rate": 0.736,
+          "mean_generated_chars": 19.352,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_PAD_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.03,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.12,
+          "truncation_rate": 0.88,
+          "mean_generated_chars": 21.792,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_oracle_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.018,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.46,
+          "truncation_rate": 0.54,
+          "mean_generated_chars": 16.552,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "lexicon_constrained_MAP",
+          "count": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.002,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 2.752,
+          "unique_prefixes": 135,
+          "coverage_rate": 1.0,
+          "mean_eligible_lexicon_candidates": 1007.8814814814815
+        }
+      ]
+    },
+    {
+      "ctx": 4,
+      "training_seed": 29,
+      "parameters": 92140,
+      "val_char_loss": 1.9745972626781476,
+      "val_char_accuracy": 0.388619321779044,
+      "val_syllable_loss": 3.418284274657412,
+      "val_boundary_loss": 0.12181685009061312,
+      "last_epoch": {
+        "epoch": 6,
+        "train_char_loss": 1.9567934052982388,
+        "train_char_acc": 0.3848937870485249,
+        "train_syl_loss": 3.2114579506839442,
+        "train_bound_loss": 0.12304871043630025,
+        "train_loss": 4.241728583907899,
+        "val_char_loss": 1.9745972626781476,
+        "val_char_acc": 0.388619321779044,
+        "val_syl_loss": 3.418284274657412,
+        "val_bound_loss": 0.12181685009061312,
+        "val_loss": 4.403941309965521
+      },
+      "decoders": [
+        {
+          "mode": "existing_generator_PAD_and_current_boundary",
+          "count": 500,
+          "lexicon_hit_rate": 0.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.002,
+          "truncation_rate": 0.998,
+          "mean_generated_chars": 23.958,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_PAD_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.002,
+          "truncation_rate": 0.998,
+          "mean_generated_chars": 23.958,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_oracle_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.074,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.426,
+          "truncation_rate": 0.574,
+          "mean_generated_chars": 17.36,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "lexicon_constrained_MAP",
+          "count": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.006,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 2.79,
+          "unique_prefixes": 135,
+          "coverage_rate": 1.0,
+          "mean_eligible_lexicon_candidates": 1007.8814814814815
+        }
+      ]
+    },
+    {
+      "ctx": 4,
+      "training_seed": 41,
+      "parameters": 92140,
+      "val_char_loss": 1.9558857136493937,
+      "val_char_accuracy": 0.38277169396961064,
+      "val_syllable_loss": 3.4338682079214182,
+      "val_boundary_loss": 0.12182282502222472,
+      "last_epoch": {
+        "epoch": 6,
+        "train_char_loss": 1.9553766367462166,
+        "train_char_acc": 0.38327929910591196,
+        "train_syl_loss": 3.210926629881688,
+        "train_bound_loss": 0.12248741274619634,
+        "train_loss": 4.23977150148726,
+        "val_char_loss": 1.9558857136493937,
+        "val_char_acc": 0.38277169396961064,
+        "val_syl_loss": 3.4338682079214182,
+        "val_bound_loss": 0.12182282502222472,
+        "val_loss": 4.396140306701052
+      },
+      "decoders": [
+        {
+          "mode": "existing_generator_PAD_and_current_boundary",
+          "count": 500,
+          "lexicon_hit_rate": 0.002,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.02,
+          "truncation_rate": 0.98,
+          "mean_generated_chars": 23.548,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_PAD_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.002,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.018,
+          "truncation_rate": 0.982,
+          "mean_generated_chars": 23.588,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_oracle_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.012,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.358,
+          "truncation_rate": 0.642,
+          "mean_generated_chars": 18.31,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "lexicon_constrained_MAP",
+          "count": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.004,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 2.68,
+          "unique_prefixes": 135,
+          "coverage_rate": 1.0,
+          "mean_eligible_lexicon_candidates": 1007.8814814814815
+        }
+      ]
+    },
+    {
+      "ctx": 8,
+      "training_seed": 17,
+      "parameters": 100332,
+      "val_char_loss": 1.9690638394600506,
+      "val_char_accuracy": 0.3746760248496359,
+      "val_syllable_loss": 3.4490433357621955,
+      "val_boundary_loss": 0.09964756244899618,
+      "last_epoch": {
+        "epoch": 6,
+        "train_char_loss": 1.9332316572452668,
+        "train_char_acc": 0.38819338283804006,
+        "train_syl_loss": 3.220669858397706,
+        "train_bound_loss": 0.10116344539699529,
+        "train_loss": 4.218049591742763,
+        "val_char_loss": 1.9690638394600506,
+        "val_char_acc": 0.3746760248496359,
+        "val_syl_loss": 3.4490433357621955,
+        "val_bound_loss": 0.09964756244899618,
+        "val_loss": 4.413288443228288
+      },
+      "decoders": [
+        {
+          "mode": "existing_generator_PAD_and_current_boundary",
+          "count": 500,
+          "lexicon_hit_rate": 0.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.842,
+          "truncation_rate": 0.158,
+          "mean_generated_chars": 10.83,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_PAD_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.94,
+          "truncation_rate": 0.06,
+          "mean_generated_chars": 11.554,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_oracle_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.768,
+          "truncation_rate": 0.232,
+          "mean_generated_chars": 13.364,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "lexicon_constrained_MAP",
+          "count": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.002,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 3.08,
+          "unique_prefixes": 135,
+          "coverage_rate": 1.0,
+          "mean_eligible_lexicon_candidates": 1007.8814814814815
+        }
+      ]
+    },
+    {
+      "ctx": 8,
+      "training_seed": 29,
+      "parameters": 100332,
+      "val_char_loss": 1.967627812098321,
+      "val_char_accuracy": 0.37581859370053816,
+      "val_syllable_loss": 3.4636010812149216,
+      "val_boundary_loss": 0.10521038584800867,
+      "last_epoch": {
+        "epoch": 6,
+        "train_char_loss": 1.9307958194860093,
+        "train_char_acc": 0.388712416056166,
+        "train_syl_loss": 3.220305593721532,
+        "train_bound_loss": 0.09824242483385319,
+        "train_loss": 4.214482462541239,
+        "val_char_loss": 1.967627812098321,
+        "val_char_acc": 0.37581859370053816,
+        "val_syl_loss": 3.4636010812149216,
+        "val_bound_loss": 0.10521038584800867,
+        "val_loss": 4.423711684703167
+      },
+      "decoders": [
+        {
+          "mode": "existing_generator_PAD_and_current_boundary",
+          "count": 500,
+          "lexicon_hit_rate": 0.002,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.728,
+          "truncation_rate": 0.272,
+          "mean_generated_chars": 15.396,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_PAD_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.67,
+          "truncation_rate": 0.33,
+          "mean_generated_chars": 16.764,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_oracle_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.668,
+          "truncation_rate": 0.332,
+          "mean_generated_chars": 15.062,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "lexicon_constrained_MAP",
+          "count": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 3.404,
+          "unique_prefixes": 135,
+          "coverage_rate": 1.0,
+          "mean_eligible_lexicon_candidates": 1007.8814814814815
+        }
+      ]
+    },
+    {
+      "ctx": 8,
+      "training_seed": 41,
+      "parameters": 100332,
+      "val_char_loss": 1.953211666043233,
+      "val_char_accuracy": 0.3875249782367838,
+      "val_syllable_loss": 3.4501751414501083,
+      "val_boundary_loss": 0.10486444173557405,
+      "last_epoch": {
+        "epoch": 6,
+        "train_char_loss": 1.9349176897504516,
+        "train_char_acc": 0.387355483058608,
+        "train_syl_loss": 3.216617467478673,
+        "train_bound_loss": 0.10149872297046039,
+        "train_loss": 4.216999533876656,
+        "val_char_loss": 1.953211666043233,
+        "val_char_acc": 0.3875249782367838,
+        "val_syl_loss": 3.4501751414501083,
+        "val_bound_loss": 0.10486444173557405,
+        "val_loss": 4.399793597578983
+      },
+      "decoders": [
+        {
+          "mode": "existing_generator_PAD_and_current_boundary",
+          "count": 500,
+          "lexicon_hit_rate": 0.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.932,
+          "truncation_rate": 0.068,
+          "mean_generated_chars": 12.044,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_PAD_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.946,
+          "truncation_rate": 0.054,
+          "mean_generated_chars": 12.452,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "aligned_boundary_oracle_initial_syllable",
+          "count": 500,
+          "lexicon_hit_rate": 0.0,
+          "exact_target_rate": 0.0,
+          "eos_rate": 0.826,
+          "truncation_rate": 0.174,
+          "mean_generated_chars": 12.742,
+          "unique_prefixes": 135
+        },
+        {
+          "mode": "lexicon_constrained_MAP",
+          "count": 500,
+          "lexicon_hit_rate": 1.0,
+          "exact_target_rate": 0.004,
+          "eos_rate": 1.0,
+          "truncation_rate": 0.0,
+          "mean_generated_chars": 3.324,
+          "unique_prefixes": 135,
+          "coverage_rate": 1.0,
+          "mean_eligible_lexicon_candidates": 1007.8814814814815
+        }
+      ]
+    }
+  ]
+}

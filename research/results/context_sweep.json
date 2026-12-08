@@ -1,0 +1,112 @@
+{
+  "dataset": "silabas-pt",
+  "dataset_rows_loaded": 149340,
+  "split_seed": 42,
+  "training_seed": 17,
+  "settings": {
+    "n_train": 5000,
+    "n_val": 1000,
+    "epochs": 8,
+    "hidden": 64,
+    "d": 32,
+    "batch_size": 64,
+    "lr": 0.01,
+    "unique_prefixes_in_sample": 135,
+    "sample_selection": "first 500 validation words; 135 distinct two-character starts"
+  },
+  "results": [
+    {
+      "ctx": 4,
+      "parameters": 92043,
+      "train_words": 5000,
+      "validation_words": 1000,
+      "epochs": 8,
+      "val_char_loss": 2.0822071863821585,
+      "val_char_accuracy": 0.3615985576923077,
+      "val_syllable_loss": 3.876408807274948,
+      "val_boundary_loss": 0.14608172814274756,
+      "generation": {
+        "method": "greedy completion from first two held-out characters",
+        "sample_count": 500,
+        "lexicon_hit_rate": 0.096,
+        "exact_heldout_word_rate": 0.0,
+        "unique_prefixes_in_sample": 135
+      },
+      "last_epoch": {
+        "epoch": 8,
+        "train_char_loss": 1.9133115194205639,
+        "train_char_acc": 0.3972694925742574,
+        "train_syl_loss": 2.8917585578467175,
+        "train_bound_loss": 0.12624966018348635,
+        "train_loss": 3.975417407968316,
+        "val_char_loss": 2.0822071863821585,
+        "val_char_acc": 0.3615985576923077,
+        "val_syl_loss": 3.876408807274948,
+        "val_bound_loss": 0.14608172814274756,
+        "val_loss": 4.839517869917447
+      }
+    },
+    {
+      "ctx": 8,
+      "parameters": 100235,
+      "train_words": 5000,
+      "validation_words": 1000,
+      "epochs": 8,
+      "val_char_loss": 2.07613602413065,
+      "val_char_accuracy": 0.3603475560897436,
+      "val_syllable_loss": 3.957164878688463,
+      "val_boundary_loss": 0.13243131944631528,
+      "generation": {
+        "method": "greedy completion from first two held-out characters",
+        "sample_count": 500,
+        "lexicon_hit_rate": 0.036,
+        "exact_heldout_word_rate": 0.0,
+        "unique_prefixes_in_sample": 135
+      },
+      "last_epoch": {
+        "epoch": 8,
+        "train_char_loss": 1.8773777679363963,
+        "train_char_acc": 0.4046178836633663,
+        "train_syl_loss": 2.819070332156433,
+        "train_bound_loss": 0.10141041039837523,
+        "train_loss": 3.881150123565408,
+        "val_char_loss": 2.07613602413065,
+        "val_char_acc": 0.3603475560897436,
+        "val_syl_loss": 3.957164878688463,
+        "val_bound_loss": 0.13243131944631528,
+        "val_loss": 4.885880835046467
+      }
+    },
+    {
+      "ctx": 12,
+      "parameters": 108427,
+      "train_words": 5000,
+      "validation_words": 1000,
+      "epochs": 8,
+      "val_char_loss": 2.071917620451057,
+      "val_char_accuracy": 0.3634114583333333,
+      "val_syllable_loss": 3.969870469736513,
+      "val_boundary_loss": 0.13864784734658614,
+      "generation": {
+        "method": "greedy completion from first two held-out characters",
+        "sample_count": 500,
+        "lexicon_hit_rate": 0.008,
+        "exact_heldout_word_rate": 0.0,
+        "unique_prefixes_in_sample": 135
+      },
+      "last_epoch": {
+        "epoch": 8,
+        "train_char_loss": 1.8764713885138948,
+        "train_char_acc": 0.40471457301980196,
+        "train_syl_loss": 2.8292538444963626,
+        "train_bound_loss": 0.09760646160562618,
+        "train_loss": 3.886231018143031,
+        "val_char_loss": 2.071917620451057,
+        "val_char_acc": 0.3634114583333333,
+        "val_syl_loss": 3.969870469736513,
+        "val_bound_loss": 0.13864784734658614,
+        "val_loss": 4.89242130347059
+      }
+    }
+  ]
+}
