@@ -19,6 +19,7 @@ Imprime um relatório JSON no fim. O checkpoint só é guardado com --save.
 
 import argparse
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -42,6 +43,7 @@ from kinera.text_data import (  # noqa: E402
     build_text_sequences,
     load_blogset,
     load_canarim_outputs,
+    load_canarim_qa,
     split_sentences,
     split_texts,
     text_vocab,
@@ -50,6 +52,8 @@ from kinera.text_data import (  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 BLOGSET_CSV = ROOT / "data" / "raw" / "blogset" / "blogsetbr-exemplos.csv"
 CANARIM_JSONL = ROOT / "data" / "raw" / "canarim" / "canarim-outputs.jsonl"
+CANARIM_QA_JSONL = (ROOT / "data" / "raw" / "canarim"
+                    / "canarim-instruct-5000.jsonl")
 SYL_CSV = ROOT / "data" / "raw" / "silabas_pt" / "syls.csv"
 
 PROMPTS = ["o ", "a ", "o computador ", "hoje ", "eu "]
@@ -109,12 +113,40 @@ def _resume_compat_error(state, batch_size, weights=None, split=None):
     return None
 
 
+def _saved_weights_error(weights):
+    """Devolve uma mensagem de erro se os pesos guardados no
+    checkpoint não têm o formato esperado, ou None se estão bons.
+    O formato é uma sequência de exatamente 3 números finitos
+    (char, sílaba, boundary), com o peso de sílaba >= 0. None
+    (checkpoint v1, sem pesos guardados) passa.
+    Revisão do PR #8 (P2): restaurar sem validar dava IndexError
+    (weights: []) ou ValueError (valor não numérico) com traceback
+    — e com a flag explícita, _resume_compat_error() rebentava em
+    tuple() de um valor não iterável. Validar aqui, logo após o
+    load, protege os dois caminhos."""
+    if weights is None:
+        return None
+    if (not isinstance(weights, (list, tuple)) or len(weights) != 3
+            or any(isinstance(w, bool)
+                   or not isinstance(w, (int, float))
+                   or not math.isfinite(w) for w in weights)):
+        return ("os pesos guardados no checkpoint ('weights') não "
+                "têm o formato esperado: uma lista de 3 números "
+                "finitos (char, sílaba, boundary).")
+    if weights[1] < 0:
+        return (f"o peso de sílaba guardado no checkpoint ('weights') "
+                f"é negativo ({weights[1]}); tem de ser >= 0.")
+    return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Treina a RNN em texto corrido.")
     ap.add_argument("--epochs", type=int, default=2)
-    ap.add_argument("--source", choices=["blogset", "canarim"],
+    ap.add_argument("--source", choices=["blogset", "canarim",
+                                          "canarim-qa"],
                     default="blogset",
-                    help="Fonte do texto corrido (canarim é secundária).")
+                    help="Fonte do texto corrido (canarim é secundária; "
+                         "canarim-qa é o piloto pergunta-resposta).")
     ap.add_argument("--csv", type=Path, default=BLOGSET_CSV,
                     help="CSV do BlogSet-BR a usar (omissão: a amostra "
                          "blogsetbr-exemplos.csv).")  # noqa: E501
@@ -126,6 +158,11 @@ def main(argv=None):
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--d", type=int, default=32)
+    ap.add_argument("--syl-weight", type=float, default=None,
+                    help="Peso do head de sílaba na loss "
+                         "(char 1.0, boundary 0.3 fixos). Omissão: "
+                         "0.7 num treino novo, ou o peso guardado "
+                         "no checkpoint num resume.")
     ap.add_argument("--train-seed", type=int, default=0)
     ap.add_argument("--temperature", type=float, default=0.8,
                     help="Temperatura das amostras geradas no relatório "
@@ -150,6 +187,21 @@ def main(argv=None):
     # posterior recomeçava-a do início com pesos/Adam já atualizados.
     if args.epochs <= 0:
         print("ERRO: --epochs tem de ser > 0.", file=sys.stderr)
+        return 1
+    # Revisão da main (P3): --syl-weight negativo maximiza a loss da
+    # sílaba em silêncio, como no train_rnn.py (ver lá). O texto
+    # estava preso no peso 0.7 — o modelo de palavras achou 0.3
+    # melhor — por isso o peso passa a ser configurável, com o mesmo
+    # default 0.7.
+    # Revisão do PR #8 (P2): NaN/inf passam por `x < 0` (NaN < 0 é
+    # falso) e contaminavam a loss. O valor tem de ser finito.
+    # O default é None: só se valida aqui quando o utilizador
+    # informou a flag — o valor omitido resolve-se depois do
+    # resume (peso guardado) ou em 0.7 (treino novo), ver abaixo.
+    if args.syl_weight is not None and (
+            not math.isfinite(args.syl_weight) or args.syl_weight < 0):
+        print("ERRO: --syl-weight tem de ser finito e >= 0.",
+              file=sys.stderr)
         return 1
     if args.save_every < 0:
         print("ERRO: --save-every tem de ser >= 0 (0 = desligado).",
@@ -176,6 +228,13 @@ def main(argv=None):
             return 1
         posts = load_canarim_outputs(CANARIM_JSONL)
         source_name = "Canarim-Instruct-PTBR (só outputs)"
+    elif args.source == "canarim-qa":
+        if not CANARIM_QA_JSONL.exists():
+            print(f"ERRO: {CANARIM_QA_JSONL} não existe.", file=sys.stderr)
+            return 1
+        posts = load_canarim_qa(CANARIM_QA_JSONL)
+        source_name = ("Canarim-Instruct-PTBR (pergunta-resposta, "
+                       "piloto)")
     else:
         if not args.csv.exists():
             print(f"ERRO: {args.csv} não existe.", file=sys.stderr)
@@ -190,8 +249,15 @@ def main(argv=None):
     print(f"Posts carregados: {len(posts)}")
     train_posts, val_posts = split_texts(posts, n_val=args.n_val_posts,
                                          seed=args.seed)
-    train_sentences = [s for p in train_posts for s in split_sentences(p)]
-    val_sentences = [s for p in val_posts for s in split_sentences(p)]
+    if args.source == "canarim-qa":
+        # Piloto pergunta-resposta: cada exemplo é UMA sequência
+        # (pergunta -> resposta juntas). Partir em frases destruía
+        # a estrutura que o piloto quer testar.
+        train_sentences = list(train_posts)
+        val_sentences = list(val_posts)
+    else:
+        train_sentences = [s for p in train_posts for s in split_sentences(p)]
+        val_sentences = [s for p in val_posts for s in split_sentences(p)]
     if args.n_train:
         train_sentences = train_sentences[:args.n_train]
     # Identidade do conjunto de treino (revisão PR #2): o fingerprint
@@ -224,13 +290,31 @@ def main(argv=None):
                                syl_dict)
 
     if args.resume:
-        (model, ck_char_vocab, ck_syl_vocab, state, _) = load_checkpoint(
-            args.resume)
+        # Revisão da main (P3): um checkpoint malformado (config em
+        # falta, tipos errados) levantava KeyError/TypeError com
+        # traceback — agora load_checkpoint levanta ValueError e aqui
+        # vira ERRO limpo + saída 1, como as outras rejeições de
+        # resume.
+        try:
+            (model, ck_char_vocab, ck_syl_vocab, state, _) = (
+                load_checkpoint(args.resume))
+        except ValueError as exc:
+            print(f"ERRO: checkpoint inválido: {exc}", file=sys.stderr)
+            return 1
         if ck_char_vocab != char_vocab or ck_syl_vocab != syl_vocab:
             print("ERRO: o checkpoint não corresponde aos vocabulários "
                   "do dataset atual.", file=sys.stderr)
             return 1
         char_vocab, syl_vocab = ck_char_vocab, ck_syl_vocab
+        # Revisão do PR #8 (P2): os pesos guardados têm de ser
+        # validados antes de qualquer uso — restaurar sem validar
+        # ou o tuple() do _resume_compat_error() rebentavam com
+        # traceback num checkpoint adulterado.
+        saved_err = _saved_weights_error(state.get("weights"))
+        if saved_err is not None:
+            print(f"ERRO: checkpoint inválido: {saved_err}",
+                  file=sys.stderr)
+            return 1
         print(f"A retomar de {args.resume} (épocas feitas: "
               f"{state.get('epochs_done', '?')})")
         # Resume a meio da época: o checkpoint guarda a ordem de lotes
@@ -259,6 +343,20 @@ def main(argv=None):
         state = {}
         mid_epoch = None
         start_epoch = 0
+    # Revisão do PR #8 (P2): --syl-weight omitido num resume não
+    # pode cair no default 0.7 e ser rejeitado por incompatibilidade
+    # com um checkpoint treinado com 0.3 — o checkpoint manda. Sem
+    # peso guardado (checkpoint v1) ou sem resume, vale o default
+    # 0.7. Um valor explícito diferente do guardado continua a ser
+    # rejeitado em _resume_compat_error(), abaixo.
+    if args.syl_weight is None:
+        saved_weights = state.get("weights")
+        if saved_weights is not None:
+            args.syl_weight = float(saved_weights[1])
+            print(f"--syl-weight restaurado do checkpoint: "
+                  f"{args.syl_weight}")
+        else:
+            args.syl_weight = 0.7
     # Ponto 7: o resume repõe o Adam e o RNG do checkpoint, para
     # continuar exatamente onde o treino parou (sem estado guardado,
     # checkpoint v1, recomeçam do zero, como antes). O lr guardado
@@ -279,7 +377,7 @@ def main(argv=None):
             print(f"AVISO: --lr {args.lr} ignorado — o checkpoint "
                   f"guardou lr {optimizer.lr}; o resume usa o lr "
                   f"guardado.", file=sys.stderr)
-    weights = (1.0, 0.7, 0.3)
+    weights = (1.0, args.syl_weight, 0.3)
     compat_err = _resume_compat_error(state, args.batch_size, weights,
                                       split=split)
     if compat_err is not None:
@@ -304,6 +402,8 @@ def main(argv=None):
           flush=True)
 
     t0 = time.time()
+    print(f"Loss weights: char 1.0, sílaba {args.syl_weight}, "
+          f"boundary 0.3", flush=True)
     # Checkpoint a meio da época (--save-every N): a cada N lotes
     # guarda o modelo + Adam + RNG e a posição na época (ordem de
     # lotes, lotes feitos, totais parciais) no ficheiro .mid.json.
@@ -383,10 +483,11 @@ def main(argv=None):
     report = {
         "source": source_name,
         "params": model.n_params, "hidden": model.hidden, "d": model.d,
+        "syl_weight": args.syl_weight,
         "n_train_sentences": len(train), "n_val_sentences": len(val),
         "n_train_chars": n_train_chars, "n_val_chars": n_val_chars,
         "n_char_vocab": len(char_vocab), "n_syl_vocab": len(syl_vocab),
-        "epochs": args.epochs, "lr": args.lr, "elapsed_s": elapsed,
+        "epochs": args.epochs, "lr": optimizer.lr, "elapsed_s": elapsed,
         "before": before, "after": after, "history": history,
         "samples_before": samples_before, "samples_after": samples_after,
     }

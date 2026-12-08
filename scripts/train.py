@@ -149,8 +149,17 @@ def main(argv=None):
              "train_fingerprint": arrays_fingerprint(train)}
 
     if args.resume:
-        (model, checkpoint_char_vocab, checkpoint_syl_vocab, state, _) = (
-            load_checkpoint(args.resume, HybridModel))
+        # Revisão da main (P3): um checkpoint malformado (config em
+        # falta, tipos errados) levantava KeyError/TypeError com
+        # traceback — agora load_checkpoint levanta ValueError e aqui
+        # vira ERRO limpo + saída 1, como as outras rejeições de
+        # resume.
+        try:
+            (model, checkpoint_char_vocab, checkpoint_syl_vocab, state, _) = (
+                load_checkpoint(args.resume, HybridModel))
+        except ValueError as exc:
+            print(f"ERRO: checkpoint inválido: {exc}", file=sys.stderr)
+            return 1
         if (checkpoint_char_vocab != char_vocab
                 or checkpoint_syl_vocab != syl_vocab
                 or model.ctx != ctx):
@@ -241,7 +250,7 @@ def main(argv=None):
 
     report = {
         "params": model.n_params, "char_only": not model.use_syllable,
-        "epochs": args.epochs, "lr": args.lr,
+        "epochs": args.epochs, "lr": optimizer.lr,
         "before": before, "after": after, "history": history,
         "samples_before": samples_before, "samples_after": samples_after,
     }

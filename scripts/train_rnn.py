@@ -17,6 +17,7 @@ guardado com --save.
 
 import argparse
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -102,6 +103,32 @@ def _resume_compat_error(state, batch_size, weights=None, split=None):
     return None
 
 
+def _saved_weights_error(weights):
+    """Devolve uma mensagem de erro se os pesos guardados no
+    checkpoint não têm o formato esperado, ou None se estão bons.
+    O formato é uma sequência de exatamente 3 números finitos
+    (char, sílaba, boundary), com o peso de sílaba >= 0. None
+    (checkpoint v1, sem pesos guardados) passa.
+    Revisão do PR #8 (P2): restaurar sem validar dava IndexError
+    (weights: []) ou ValueError (valor não numérico) com traceback
+    — e com a flag explícita, _resume_compat_error() rebentava em
+    tuple() de um valor não iterável. Validar aqui, logo após o
+    load, protege os dois caminhos."""
+    if weights is None:
+        return None
+    if (not isinstance(weights, (list, tuple)) or len(weights) != 3
+            or any(isinstance(w, bool)
+                   or not isinstance(w, (int, float))
+                   or not math.isfinite(w) for w in weights)):
+        return ("os pesos guardados no checkpoint ('weights') não "
+                "têm o formato esperado: uma lista de 3 números "
+                "finitos (char, sílaba, boundary).")
+    if weights[1] < 0:
+        return (f"o peso de sílaba guardado no checkpoint ('weights') "
+                f"é negativo ({weights[1]}); tem de ser >= 0.")
+    return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Treina a RNN do Kinera v2.")
     ap.add_argument("--epochs", type=int, default=2)
@@ -113,9 +140,11 @@ def main(argv=None):
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--d", type=int, default=32)
-    ap.add_argument("--syl-weight", type=float, default=0.7,
+    ap.add_argument("--syl-weight", type=float, default=None,
                     help="Peso do head de sílaba na loss "
-                         "(char 1.0, boundary 0.3 fixos).")
+                         "(char 1.0, boundary 0.3 fixos). Omissão: "
+                         "0.7 num treino novo, ou o peso guardado "
+                         "no checkpoint num resume.")
     ap.add_argument("--temperature", type=float, default=0.8,
                     help="Temperatura das amostras geradas no relatório "
                          "(<= 0 = ganancioso).")
@@ -140,8 +169,15 @@ def main(argv=None):
     # a loss total cai — treino errado sem erro nenhum. Não há teto
     # imposto: pesos positivos grandes são hiperparâmetros legítimos
     # (a pesquisa usou 1,0); só o negativo inverte o objetivo.
-    if args.syl_weight < 0:
-        print("ERRO: --syl-weight tem de ser >= 0.", file=sys.stderr)
+    # Revisão do PR #8 (P2): NaN/inf passam por `x < 0` (NaN < 0 é
+    # falso) e contaminavam a loss. O valor tem de ser finito.
+    # O default é None: só se valida aqui quando o utilizador
+    # informou a flag — o valor omitido resolve-se depois do
+    # resume (peso guardado) ou em 0.7 (treino novo), ver abaixo.
+    if args.syl_weight is not None and (
+            not math.isfinite(args.syl_weight) or args.syl_weight < 0):
+        print("ERRO: --syl-weight tem de ser finito e >= 0.",
+              file=sys.stderr)
         return 1
 
     if not RAW_CSV.exists():
@@ -182,8 +218,17 @@ def main(argv=None):
     print(f"Vocab: {len(char_vocab)} chars, {len(syl_vocab)} sílabas")
 
     if args.resume:
-        (model, ck_char_vocab, ck_syl_vocab, state, _) = load_checkpoint(
-            args.resume)
+        # Revisão da main (P3): um checkpoint malformado (config em
+        # falta, tipos errados) levantava KeyError/TypeError com
+        # traceback — agora load_checkpoint levanta ValueError e aqui
+        # vira ERRO limpo + saída 1, como as outras rejeições de
+        # resume.
+        try:
+            (model, ck_char_vocab, ck_syl_vocab, state, _) = (
+                load_checkpoint(args.resume))
+        except ValueError as exc:
+            print(f"ERRO: checkpoint inválido: {exc}", file=sys.stderr)
+            return 1
         # O checkpoint tem de bater com os vocabs do dataset atual
         # (PR #4): retomar um checkpoint de outro vocab mistura ids.
         if ck_char_vocab != char_vocab or ck_syl_vocab != syl_vocab:
@@ -193,6 +238,15 @@ def main(argv=None):
                   "checkpoint.", file=sys.stderr)
             return 1
         char_vocab, syl_vocab = ck_char_vocab, ck_syl_vocab
+        # Revisão do PR #8 (P2): os pesos guardados têm de ser
+        # validados antes de qualquer uso — restaurar sem validar
+        # ou o tuple() do _resume_compat_error() rebentavam com
+        # traceback num checkpoint adulterado.
+        saved_err = _saved_weights_error(state.get("weights"))
+        if saved_err is not None:
+            print(f"ERRO: checkpoint inválido: {saved_err}",
+                  file=sys.stderr)
+            return 1
         print(f"A retomar de {args.resume} (épocas feitas: "
               f"{state.get('epochs_done', '?')})")
         # A arquitetura do checkpoint manda: --hidden/--d diferentes
@@ -209,6 +263,21 @@ def main(argv=None):
                          seed=args.train_seed)
         state = {}
         start_epoch = 0
+    # Revisão do PR #8 (P2): --syl-weight omitido num resume não
+    # pode cair no default 0.7 e ser rejeitado por incompatibilidade
+    # com um checkpoint treinado com 0.3 — o checkpoint manda. Sem
+    # peso guardado (checkpoint v1) ou sem resume, vale o default
+    # 0.7. Um valor explícito diferente do guardado continua a ser
+    # rejeitado em _resume_compat_error(), abaixo. Mesmo bug que
+    # no train_text_rnn.py, corrigido nos dois.
+    if args.syl_weight is None:
+        saved_weights = state.get("weights")
+        if saved_weights is not None:
+            args.syl_weight = float(saved_weights[1])
+            print(f"--syl-weight restaurado do checkpoint: "
+                  f"{args.syl_weight}")
+        else:
+            args.syl_weight = 0.7
     # Ponto 7: o resume repõe o Adam e o RNG do checkpoint, para
     # continuar exatamente onde o treino parou. Sem estado guardado
     # (checkpoint v1), o Adam e o RNG recomeçam do zero, como antes.
@@ -282,7 +351,7 @@ def main(argv=None):
         "params": model.n_params, "hidden": model.hidden, "d": model.d,
         "syl_weight": args.syl_weight,
         "n_train_words": len(train), "n_val_words": len(val),
-        "epochs": args.epochs, "lr": args.lr, "elapsed_s": elapsed,
+        "epochs": args.epochs, "lr": optimizer.lr, "elapsed_s": elapsed,
         "before": before, "after": after, "history": history,
         "samples_before": samples_before, "samples_after": samples_after,
     }
