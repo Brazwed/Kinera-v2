@@ -1453,6 +1453,72 @@ def test_resume_restores_syl_weight_when_omitted(tmp_path, capsys):
                           "--syl-weight", "0.3"]) == 0
 
 
+def test_resume_rejects_tampered_saved_weights(tmp_path, capsys):
+    """Revisão do PR #8 (P2, residual): o restore fazia
+    float(saved_weights[1]) sem validar — weights: [] dava
+    IndexError, valor não numérico dava ValueError, e com a flag
+    explícita o tuple() do _resume_compat_error() rebentava com
+    um valor não iterável. Tudo com traceback em vez de erro
+    limpo. Agora os pesos guardados são validados logo após o
+    load (lista de exatamente 3 números finitos, sílaba >= 0) e
+    qualquer adulteração sai com ERRO + saída 1, nos dois
+    caminhos (flag omitida e explícita) e nos dois scripts.
+    O caso negativo é o mais grave: antes, [1.0, -0.5, 0.3]
+    passava no compat check (igual a si próprio) e o treino
+    corria com peso de sílaba negativo em silêncio."""
+    import math
+
+    bad_weights = [[], [1.0, 0.3], "abc", [1.0, "x", 0.3],
+                   [1.0, math.nan, 0.3], 123, [1.0, -0.5, 0.3]]
+
+    def _set_weights(bad):
+        def mutate(data):
+            data["training_state"]["weights"] = bad
+        return mutate
+
+    # train_rnn.py
+    train_rnn = _load_train_rnn_with_synthetic_csv(tmp_path)
+    ckpt = tmp_path / "rnn.json"
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--syl-weight", "0.3",
+                           "--save", str(ckpt)]) == 0
+    for bad in bad_weights:
+        _mutated_checkpoint(ckpt, ckpt, _set_weights(bad))
+        # Flag omitida (caminho do restore).
+        assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                               "--resume", str(ckpt)]) == 1
+        err = capsys.readouterr().err
+        assert "ERRO" in err and "checkpoint" in err and "weights" in err
+        assert "Traceback" not in err
+        # Flag explícita (caminho do _resume_compat_error).
+        assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                               "--resume", str(ckpt),
+                               "--syl-weight", "0.3"]) == 1
+        err = capsys.readouterr().err
+        assert "ERRO" in err and "checkpoint" in err and "weights" in err
+        assert "Traceback" not in err
+    # train_text_rnn.py
+    text_rnn = _load_train_text_rnn_with_synthetic_data(tmp_path)
+    ckpt_tx = tmp_path / "text.json"
+    assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                          "--epochs", "1", "--syl-weight", "0.3",
+                          "--save", str(ckpt_tx)]) == 0
+    for bad in bad_weights:
+        _mutated_checkpoint(ckpt_tx, ckpt_tx, _set_weights(bad))
+        assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                              "--epochs", "1",
+                              "--resume", str(ckpt_tx)]) == 1
+        err = capsys.readouterr().err
+        assert "ERRO" in err and "checkpoint" in err and "weights" in err
+        assert "Traceback" not in err
+        assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                              "--epochs", "1", "--resume", str(ckpt_tx),
+                              "--syl-weight", "0.3"]) == 1
+        err = capsys.readouterr().err
+        assert "ERRO" in err and "checkpoint" in err and "weights" in err
+        assert "Traceback" not in err
+
+
 def test_report_records_restored_lr_on_resume(tmp_path, capsys):
     """Revisão da main (P3): o relatório JSON registava "lr":
     args.lr, mas num resume o lr efetivo é o lr restaurado do Adam

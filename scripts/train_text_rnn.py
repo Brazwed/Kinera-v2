@@ -113,6 +113,32 @@ def _resume_compat_error(state, batch_size, weights=None, split=None):
     return None
 
 
+def _saved_weights_error(weights):
+    """Devolve uma mensagem de erro se os pesos guardados no
+    checkpoint não têm o formato esperado, ou None se estão bons.
+    O formato é uma sequência de exatamente 3 números finitos
+    (char, sílaba, boundary), com o peso de sílaba >= 0. None
+    (checkpoint v1, sem pesos guardados) passa.
+    Revisão do PR #8 (P2): restaurar sem validar dava IndexError
+    (weights: []) ou ValueError (valor não numérico) com traceback
+    — e com a flag explícita, _resume_compat_error() rebentava em
+    tuple() de um valor não iterável. Validar aqui, logo após o
+    load, protege os dois caminhos."""
+    if weights is None:
+        return None
+    if (not isinstance(weights, (list, tuple)) or len(weights) != 3
+            or any(isinstance(w, bool)
+                   or not isinstance(w, (int, float))
+                   or not math.isfinite(w) for w in weights)):
+        return ("os pesos guardados no checkpoint ('weights') não "
+                "têm o formato esperado: uma lista de 3 números "
+                "finitos (char, sílaba, boundary).")
+    if weights[1] < 0:
+        return (f"o peso de sílaba guardado no checkpoint ('weights') "
+                f"é negativo ({weights[1]}); tem de ser >= 0.")
+    return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Treina a RNN em texto corrido.")
     ap.add_argument("--epochs", type=int, default=2)
@@ -280,6 +306,15 @@ def main(argv=None):
                   "do dataset atual.", file=sys.stderr)
             return 1
         char_vocab, syl_vocab = ck_char_vocab, ck_syl_vocab
+        # Revisão do PR #8 (P2): os pesos guardados têm de ser
+        # validados antes de qualquer uso — restaurar sem validar
+        # ou o tuple() do _resume_compat_error() rebentavam com
+        # traceback num checkpoint adulterado.
+        saved_err = _saved_weights_error(state.get("weights"))
+        if saved_err is not None:
+            print(f"ERRO: checkpoint inválido: {saved_err}",
+                  file=sys.stderr)
+            return 1
         print(f"A retomar de {args.resume} (épocas feitas: "
               f"{state.get('epochs_done', '?')})")
         # Resume a meio da época: o checkpoint guarda a ordem de lotes
