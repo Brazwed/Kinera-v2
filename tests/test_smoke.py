@@ -1222,3 +1222,103 @@ def test_train_resume_rejects_vocab_mismatch_end_to_end(tmp_path):
     save_processed(data_dir_c, cv, sv, train_ex8, val_ex8, ctx=8)
     assert train.main(["--data", str(data_dir_c), "--epochs", "1",
                        "--resume", str(ckpt)]) == 1
+
+
+def test_syl_weight_negative_rejected(capsys):
+    """Revisão da main (P2): --syl-weight negativo maximiza a loss
+    da sílaba em silêncio enquanto a loss total cai — treino errado
+    sem erro nenhum. A validação corre logo após o parse, antes de
+    qualquer leitura de ficheiro, por isso o teste não precisa do
+    dataset local. Pesos positivos grandes não são rejeitados: são
+    hiperparâmetros legítimos (a pesquisa usou 1,0)."""
+    train_rnn = _load_script("train_rnn.py")
+    assert train_rnn.main(["--syl-weight", "-1"]) == 1
+    assert "--syl-weight" in capsys.readouterr().err
+    assert train_rnn.main(["--syl-weight", "-0.5"]) == 1
+    assert "--syl-weight" in capsys.readouterr().err
+
+
+def test_syllable_token_epochs_zero_rejected(capsys):
+    """Revisão da main (P2): train_syllable_token.py era o único
+    script de treino sem o guard de --epochs — 0 corria zero épocas
+    em silêncio e guardava um checkpoint sem treinar nada. O guard
+    corre logo após o parse, antes da leitura do CSV, por isso o
+    teste não precisa do dataset local."""
+    mod = _load_script("train_syllable_token.py")
+    assert mod.main(["--epochs", "0"]) == 1
+    assert "--epochs" in capsys.readouterr().err
+    assert mod.main(["--epochs", "-1"]) == 1
+    assert "--epochs" in capsys.readouterr().err
+
+
+def test_build_dataset_train_only_vocab(tmp_path):
+    """Caminho feedforward do vocab só do treino (issue #3 / PR #4):
+    scripts/build_dataset.py tem de fazer split_words ANTES de
+    build_vocabs, e o vocab tem de ser ajustado só com train_words.
+
+    Até aqui só os caminhos RNN e sílaba-como-token tinham teste
+    (test_train_only_vocab) — o ficheiro do feedforward ficou sem
+    cobertura, e foi por isso que o workspace local ficou
+    desatualizado (vocab antes do split) sem ninguém notar.
+
+    O CSV sintético tem 300 palavras comuns mais 3 palavras com a
+    sílaba rara "zx"; com seed 42 as 3 caem na validação, por isso
+    "zx" é uma sílaba só do val e nunca pode entrar no vocab.
+    Corre sobre um CSV sintético em tmp_path — não lê data/raw/ e
+    passa num clone limpo."""
+    import csv
+    import json
+
+    from kinera.data import load_processed, load_words
+
+    csv_path = _synthetic_syls_csv(tmp_path, 300)
+    with open(csv_path, "a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        for word, syls in (("zxba", "zx|ba"), ("zxca", "zx|ca"),
+                           ("zxda", "zx|da")):
+            writer.writerow([word, "nome", syls, "[]", "0"])
+
+    mod = _load_script("build_dataset.py")
+    out_dir = tmp_path / "processed"
+    mod.RAW_CSV = csv_path
+    mod.OUT_DIR = out_dir
+    assert mod.main(["--n-train", "100", "--n-val", "100",
+                     "--seed", "42"]) == 0
+
+    _, char_vocab, syl_vocab, _, _ = load_processed(out_dir)
+    meta = json.loads((out_dir / "meta.json").read_text(encoding="utf-8"))
+
+    # O split que o script usou, reproduzido para conferir.
+    words = load_words(csv_path)
+    train_words, val_words = split_words(words, 100, 100, 42)
+    train_syls = {s for _, ss in train_words for s in ss}
+    val_syls = {s for _, ss in val_words for s in ss}
+    val_only_syls = val_syls - train_syls
+    assert "zx" in val_only_syls  # premissa do teste: "zx" só no val
+    # Nenhuma sílaba só do val entra no vocab.
+    for s in val_only_syls:
+        assert s not in syl_vocab
+    # E o vocab só tem sílabas do treino (fora <pad>/<unk>).
+    for s in syl_vocab:
+        assert s in train_syls or s in ("<pad>", "<unk>")
+
+    # O meta.json regista os desconhecidos do val, com os valores
+    # certos — e há de facto desconhecidos para registar.
+    syl_to_id = {s: i for i, s in enumerate(syl_vocab)}
+    char_to_id = {c: i for i, c in enumerate(char_vocab)}
+    exp_syl_unk = sum(1 for _, ss in val_words for s in ss
+                      if s not in syl_to_id)
+    exp_syl_total = sum(len(ss) for _, ss in val_words)
+    exp_char_unk = sum(1 for w, _ in val_words for c in w
+                       if c not in char_to_id)
+    exp_char_total = sum(len(w) for w, _ in val_words)
+    assert meta["val_syl_unknown"] == exp_syl_unk
+    assert meta["val_syl_total"] == exp_syl_total
+    assert meta["val_syl_unknown_rate"] == (
+        exp_syl_unk / exp_syl_total if exp_syl_total else 0.0)
+    assert meta["val_char_unknown"] == exp_char_unk
+    assert meta["val_char_total"] == exp_char_total
+    assert meta["val_char_unknown_rate"] == (
+        exp_char_unk / exp_char_total if exp_char_total else 0.0)
+    assert exp_syl_unk > 0  # "zx" aparece no val e não está no vocab
+    assert exp_char_unk > 0  # o 'x' de "zx" também não está no vocab
