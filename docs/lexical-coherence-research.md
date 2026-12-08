@@ -6,6 +6,9 @@ resultados reproduzíveis, seeds, métricas e artefatos JSON.
 O seguimento com cinco épocas e três decodificadores está em
 [`research/lexical-head-inference-results.md`](../research/lexical-head-inference-results.md),
 incluindo a avaliação humana cega de 15 amostras.
+O teste seguinte calibra níveis de intervenção em continuações livres e mede
+o híbrido em prompts separados, em
+[`research/generated-threshold-results.md`](../research/generated-threshold-results.md).
 
 ## Objetivo
 

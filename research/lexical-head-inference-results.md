@@ -127,3 +127,15 @@ mas continuou longe de uma sequência considerada coerente.
   um modo de escape para `<unk>`/palavras raras, calibrando a cobertura de
   palavras selecionadas contra a precisão lexical, antes de mudar o decoder
   padrão.
+
+## Seguimento: calibração no texto gerado
+
+Esse teste foi realizado em cinco seeds, com 20 prompts livres para estimar a
+distribuição de confiança e outros 20 prompts para avaliar limiares de
+intervenção aproximados de 10%, 25% e 50%. O head passou a escolher palavras,
+e a taxa do léxico subiu de 25,9% na geração livre para 32,5%, 41,4% e 50,2%.
+A repetição também subiu, especialmente no limiar de 50%. Os resultados e as
+limitações estão em
+[`generated-threshold-results.md`](generated-threshold-results.md); a folha
+cega para avaliar coerência está em
+[`human-evaluation-generated-thresholds-blind.md`](human-evaluation-generated-thresholds-blind.md).
