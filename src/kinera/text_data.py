@@ -30,6 +30,7 @@ import csv
 import html
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +39,7 @@ from .data import BOS, EOS, PAD_SYL, UNK_CHAR, UNK_SYL, build_vocabs
 
 __all__ = [
     "clean_text",
+    "is_portuguese",
     "load_blogset",
     "load_canarim_outputs",
     "split_sentences",
@@ -47,6 +49,9 @@ __all__ = [
 ]
 
 # Letras que podem aparecer no texto (minúsculas, português).
+_PT_LETTERS = set("abcdefghijklmnopqrstuvwxyzàáâãäéèêëíïóôõöúùûüçñ")
+# Regra de filtro: no máximo 2% das letras fora do alfabeto português.
+_MAX_FOREIGN_RATIO = 0.02
 _WORD_RE = re.compile(r"[a-zàáâãéèêíïóôõöúùûüçñ]+", re.IGNORECASE)
 _TAG_RE = re.compile(r"<[^>]+>")
 _URL_RE = re.compile(r"https?://\S+|www\.\S+")
@@ -73,8 +78,49 @@ def clean_text(text):
     return text
 
 
+def _is_non_latin_letter(ch):
+    """True se ch é uma letra de um alfabeto não latino (CJK, cirílico,
+    árabe, grego, hebraico, hiragana, hangul...). Só entram letras
+    (categoria Unicode L*): 'º'/'ª' são números, não letras, e são
+    comuns em português ("1º lugar") — não contam aqui. O nome
+    Unicode das letras latinas começa sempre por "LATIN"."""
+    if not unicodedata.category(ch).startswith("L"):
+        return False
+    name = unicodedata.name(ch, "")
+    return bool(name) and not name.startswith("LATIN")
+
+
+def is_portuguese(text):
+    """Filtro de língua: True se o texto é português (o bastante).
+
+    Rejeita o post se tiver QUALQUER letra de alfabeto não latino
+    (CJK, cirílico, árabe, grego...) ou se mais de 2% das letras
+    estiverem fora do alfabeto português (ß, ł, ı...). Uma ou duas
+    palavras estrangeiras citadas num post português passam — o
+    filtro é contra posts inteiros noutra língua, não contra
+    citações. Sem letras nenhumas, não é português. 'º'/'ª' são
+    indicadores ordinais ("1º lugar"), comuns em português — não
+    contam como letras aqui, apesar de a categoria Unicode deles
+    ser Lo.
+    """
+    letters = [ch for ch in text
+               if ch not in "ºª"
+               and unicodedata.category(ch).startswith("L")]
+    if not letters:
+        return False
+    if any(_is_non_latin_letter(ch) for ch in letters):
+        return False
+    foreign = sum(1 for ch in letters if ch.lower() not in _PT_LETTERS)
+    return foreign / len(letters) <= _MAX_FOREIGN_RATIO
+
+
 def load_blogset(csv_path):
-    """Lê blogsetbr-exemplos.csv -> lista de textos limpos (posts)."""
+    """Lê blogsetbr-exemplos.csv -> lista de textos limpos (posts).
+
+    Posts que não são português (is_portuguese) ficam de fora: a
+    fatia maior do BlogSet traz posts estrangeiros, e eles inchavam
+    o vocab de chars (100 -> 359, com CJK) sem ajudar o modelo.
+    """
     csv.field_size_limit(sys.maxsize)
     texts = []
     with open(csv_path, newline="", encoding="utf-8",
@@ -82,7 +128,7 @@ def load_blogset(csv_path):
         for row in csv.DictReader(f):
             content = row.get("content") or ""
             cleaned = clean_text(content)
-            if cleaned:
+            if cleaned and is_portuguese(cleaned):
                 texts.append(cleaned)
     return texts
 
@@ -105,7 +151,7 @@ def load_canarim_outputs(jsonl_path):
                 continue
             output = json.loads(line).get("output") or ""
             cleaned = clean_text(output)
-            if cleaned:
+            if cleaned and is_portuguese(cleaned):
                 texts.append(cleaned)
     return texts
 

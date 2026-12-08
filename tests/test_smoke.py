@@ -38,6 +38,7 @@ from kinera.data import (
 from kinera.text_data import (
     build_text_sequences,
     clean_text,
+    is_portuguese,
     split_sentences,
     split_texts,
     text_vocab,
@@ -372,6 +373,36 @@ def test_running_text_cleaning_and_sequences():
     assert seqs2[0]["y_syl"][5] == s2i[UNK_SYL]
 
 
+def test_text_filter_keeps_portuguese_drops_foreign(tmp_path):
+    """Filtro de língua (texto corrido): posts estrangeiros ficam
+    de fora do BlogSet; posts portugueses (mesmo com uma palavra
+    estrangeira citada, ou com "1º") ficam."""
+    import csv
+
+    assert is_portuguese("o computador está na casa, hoje é um dia bom!")
+    assert is_portuguese("1º lugar no campeonato, parabéns!")
+    assert is_portuguese("a 2ª edição do livro saiu em março")
+    # Uma palavra estrangeira citada não deita o post fora.
+    assert is_portuguese("o show foi amazing, adorei!")
+    assert not is_portuguese("你好世界这是一个测试句子今天天气很好")
+    assert not is_portuguese("日本語のテキストですこれはテストです")
+    assert not is_portuguese("Привет, как дела сегодня? всё хорошо")
+    assert not is_portuguese("مرحبا كيف حالك اليوم أنا بخير")
+    assert not is_portuguese("Γεια σου, τι κάνεις σήμερα;")
+    csv_path = tmp_path / "blogset.csv"
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["content"])
+        writer.writerow(["o computador está na casa hoje, é um dia bom!"])
+        writer.writerow(["你好世界这是一个测试句子今天天气很好"])
+        writer.writerow(["Привет, как дела сегодня? всё хорошо"])
+    from kinera.text_data import load_blogset
+
+    posts = load_blogset(csv_path)
+    assert len(posts) == 1
+    assert "computador" in posts[0]
+
+
 def test_rnn_syl_weight_zeroes_syllable_grad():
     """Ponto 4: peso 0.0 da sílaba zera o gradiente do head de sílaba
     (a loss de sílaba deixa de influenciar o treino); train_model
@@ -519,6 +550,108 @@ def test_adam_state_exact_resume(tmp_path):
     bad["m"] = bad["m"][:-1]
     with pytest.raises(ValueError):
         nn.Adam(model_c.params(), lr=0.02).load_state_dict(bad)
+
+
+def test_mid_epoch_checkpoint_exact_resume(tmp_path):
+    """Checkpoint a meio da época: um treino partido a meio de uma
+    época (pesos + Adam + RNG + ordem de lotes + lotes feitos) tem
+    de dar exatamente o mesmo que o treino contínuo — pesos e
+    métricas de treino/val da época. Simula-se a morte do processo
+    (SIGTERM) com uma exceção dentro do on_batch, depois de guardar
+    o checkpoint a meio da época."""
+    import json
+
+    from kinera import nn
+    from kinera.rnn import (
+        RNNModel,
+        build_rnn_sequences,
+        evaluate as rnn_evaluate,
+    )
+    from kinera.rnn import load_checkpoint as rnn_load_checkpoint
+    from kinera.rnn import save_checkpoint as rnn_save_checkpoint
+    from kinera.rnn import train_model as rnn_train_model
+
+    words = list(FALLBACK_WORDS[:20])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=200)
+    seqs = build_rnn_sequences(words, c2i, s2i)
+    train, val = seqs[:15], seqs[15:]
+
+    def _fresh():
+        model = RNNModel(len(cv), len(sv), d=8, hidden=12, seed=SEED)
+        return model, nn.Adam(model.params(), lr=0.02), \
+            np.random.default_rng(SEED)
+
+    # Contínuo: 2 épocas de uma vez (15 seqs, batch 8 -> 2 lotes/época).
+    model_a, opt_a, rng_a = _fresh()
+    hist_a = rnn_train_model(model_a, train, val, epochs=2, batch_size=8,
+                             lr=0.02, seed=SEED, verbose=False,
+                             optimizer=opt_a, rng=rng_a)
+    va = rnn_evaluate(model_a, val)
+
+    # Partido: 1 época, depois a 2ª época morre a meio (após o lote 1).
+    model_b, opt_b, rng_b = _fresh()
+    hist_b = rnn_train_model(model_b, train, val, epochs=1, batch_size=8,
+                             lr=0.02, seed=SEED, verbose=False,
+                             optimizer=opt_b, rng=rng_b)
+    mid_path = tmp_path / "rnn-mid.json"
+
+    def _on_batch(epoch_index, batches_done, total_batches, order,
+                  totals, n_batches):
+        assert total_batches == 2
+        if epoch_index == 1 and batches_done == 1:
+            rnn_save_checkpoint(
+                model_b, cv, sv, mid_path,
+                training_state={
+                    "epochs_done": epoch_index, "history": hist_b,
+                    "mid_epoch": {
+                        "epoch_index": epoch_index,
+                        "batches_done": batches_done,
+                        "total_batches": total_batches,
+                        "order": [int(i) for i in order],
+                        "train_totals": {k: float(v)
+                                         for k, v in totals.items()},
+                        "train_n_batches": n_batches,
+                    },
+                },
+                optimizer_state=opt_b.state_dict(),
+                rng_state=nn.rng_state_dict(rng_b))
+            raise RuntimeError("morte simulada a meio da época")
+
+    with pytest.raises(RuntimeError, match="morte simulada"):
+        rnn_train_model(model_b, train, val, epochs=1, batch_size=8,
+                        lr=0.02, seed=SEED, verbose=False,
+                        optimizer=opt_b, rng=rng_b, start_epoch=1,
+                        on_batch=_on_batch)
+    saved = json.loads(mid_path.read_text(encoding="utf-8"))
+    assert saved["training_state"]["epochs_done"] == 1
+    mid = saved["training_state"]["mid_epoch"]
+    assert mid["batches_done"] == 1 and mid["total_batches"] == 2
+    assert len(mid["order"]) == len(train)
+
+    # Retomar do checkpoint a meio da época e acabar a época 2.
+    model_c, _, _, state, _ = rnn_load_checkpoint(mid_path)
+    assert state["mid_epoch"]["batches_done"] == 1
+    opt_c = nn.Adam(model_c.params(), lr=0.02)
+    opt_c.load_state_dict(state["optimizer_state"])
+    rng_c = nn.restore_rng(state["rng_state"])
+    hist_c = rnn_train_model(model_c, train, val, epochs=1, batch_size=8,
+                             lr=0.02, seed=SEED, verbose=False,
+                             optimizer=opt_c, rng=rng_c, start_epoch=1,
+                             resume_mid_epoch=state["mid_epoch"],
+                             history=hist_b)
+    assert hist_c is hist_b and len(hist_c) == 2
+    vb = rnn_evaluate(model_c, val)
+
+    # Exato: mesmos pesos, mesma loss de treino da época 2 (totais
+    # parciais preservados) e mesmas métricas no val.
+    max_diff = max(float(np.abs(a - b).max())
+                   for a, b in zip(model_a.get_params(),
+                                   model_c.get_params()))
+    assert max_diff == 0.0, f"pesos divergiram: {max_diff}"
+    assert abs(hist_a[1]["train_loss"] - hist_c[1]["train_loss"]) < 1e-12
+    assert abs(va["char_loss"] - vb["char_loss"]) < 1e-12
+    assert abs(va["char_acc"] - vb["char_acc"]) < 1e-12
+    assert abs(va["loss"] - vb["loss"]) < 1e-12
 
 
 def test_rnn_generation_uses_last_warmup_logits():
