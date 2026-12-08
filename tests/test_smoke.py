@@ -1169,3 +1169,56 @@ def test_train_resume_rejects_char_only_mismatch_end_to_end(tmp_path):
     assert rc == 0
     _, _, _, _, meta_char = load_checkpoint(ckpt2_char, HybridModel)
     assert meta_char["char_only"] is True
+
+
+def test_train_resume_rejects_vocab_mismatch_end_to_end(tmp_path):
+    """Revisão PR #6 (P2): o resume feedforward tem de recusar um
+    checkpoint cujos vocabulários/contexto não batem com o dataset
+    atual (check do PR #4, que um push anterior tinha removido por
+    acidente). O fingerprint dos arrays não basta: dois datasets
+    podem ter os mesmos arrays codificados com vocabulários
+    diferentes — o índice passa a significar outro caractere — e o
+    treino continuaria a interpretar os dados errado em silêncio."""
+    from kinera.data import load_processed
+
+    train = _load_script("train.py")
+    data_dir = _synthetic_processed_dir(tmp_path)
+
+    # Checkpoint treinado no dataset A.
+    ckpt = tmp_path / "model.json"
+    rc = train.main(["--data", str(data_dir), "--epochs", "1",
+                     "--save", str(ckpt)])
+    assert rc == 0
+    assert ckpt.exists()
+
+    # Retomar no mesmo dataset funciona.
+    ckpt2 = tmp_path / "model2.json"
+    assert train.main(["--data", str(data_dir), "--epochs", "1",
+                       "--resume", str(ckpt),
+                       "--save", str(ckpt2)]) == 0
+
+    # Dataset B: os MESMOS arrays codificados, mas char_vocab com
+    # dois caracteres trocados. O fingerprint dos arrays é igual —
+    # só o mapeamento índice -> token muda — por isso só a validação
+    # de vocabulário pode apanhar isto.
+    words = list(FALLBACK_WORDS[:50])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=200)
+    train_ex = build_examples(words[:40], c2i, s2i, ctx=4)
+    val_ex = build_examples(words[40:], c2i, s2i, ctx=4)
+    _, _, _, train_a, _ = load_processed(data_dir)
+    assert arrays_fingerprint(train_ex) == arrays_fingerprint(train_a)
+    swapped = list(cv)
+    swapped[3], swapped[4] = swapped[4], swapped[3]
+    data_dir_b = tmp_path / "processed-swapped"
+    save_processed(data_dir_b, swapped, sv, train_ex, val_ex, ctx=4)
+    assert train.main(["--data", str(data_dir_b), "--epochs", "1",
+                       "--resume", str(ckpt)]) == 1
+
+    # Dataset C: mesmos vocabulários, mas contexto diferente (8 em
+    # vez de 4) — o check de ctx também tem de recusar.
+    train_ex8 = build_examples(words[:40], c2i, s2i, ctx=8)
+    val_ex8 = build_examples(words[40:], c2i, s2i, ctx=8)
+    data_dir_c = tmp_path / "processed-ctx8"
+    save_processed(data_dir_c, cv, sv, train_ex8, val_ex8, ctx=8)
+    assert train.main(["--data", str(data_dir_c), "--epochs", "1",
+                       "--resume", str(ckpt)]) == 1
