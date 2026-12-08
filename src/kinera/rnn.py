@@ -390,6 +390,62 @@ def evaluate(model, seqs, batch_size=256, weights=(1.0, 0.7, 0.3)):
     return {k: v / n_batches for k, v in totals.items()}
 
 
+def _validate_mid_epoch(mid, n_seqs, batch_size):
+    """Valida um checkpoint a meio da época antes de retomar.
+
+    Revisão PR #6 (P2): train_model() confiava nos valores do
+    checkpoint (ordem, lotes feitos, totais) sem verificar nada — um
+    checkpoint adulterado ou incompatível podia dar treino incompleto
+    ou métricas erradas em silêncio. Verifica-se: a ordem tem
+    exatamente os índices do dataset, cada um uma só vez; os lotes
+    feitos estão dentro do intervalo; o total de lotes bate com o
+    dataset e o batch size atuais; os lotes já contados nos totais
+    parciais são os lotes feitos. Erro é ValueError, como o resto
+    das validações de checkpoint (o script apanha-o e sai com 1).
+    """
+    order = mid.get("order")
+    batches_done = mid.get("batches_done")
+    total_batches = mid.get("total_batches")
+    if order is None or batches_done is None or total_batches is None:
+        raise ValueError("checkpoint a meio da época incompleto: faltam "
+                         "'order', 'batches_done' ou 'total_batches'")
+    try:
+        order = [int(i) for i in order]
+        batches_done = int(batches_done)
+        total_batches = int(total_batches)
+    except (TypeError, ValueError):
+        raise ValueError("checkpoint a meio da época inválido: 'order', "
+                         "'batches_done' e 'total_batches' têm de ser "
+                         "inteiros") from None
+    expected_batches = (n_seqs + batch_size - 1) // batch_size
+    if total_batches != expected_batches:
+        raise ValueError(
+            f"checkpoint a meio da época inválido: total_batches "
+            f"{total_batches} não bate com o dataset atual "
+            f"({n_seqs} sequências, batch {batch_size} -> "
+            f"{expected_batches} lotes)")
+    if not 0 <= batches_done <= total_batches:
+        raise ValueError(
+            f"checkpoint a meio da época inválido: batches_done "
+            f"{batches_done} fora do intervalo [0, {total_batches}]")
+    if len(order) != n_seqs or sorted(order) != list(range(n_seqs)):
+        raise ValueError(
+            "checkpoint a meio da época inválido: 'order' não é uma "
+            "permutação dos índices do dataset "
+            f"(len {len(order)} != {n_seqs} ou índices em falta/a mais)")
+    n_batches = mid.get("train_n_batches", batches_done)
+    try:
+        n_batches = int(n_batches)
+    except (TypeError, ValueError):
+        raise ValueError("checkpoint a meio da época inválido: "
+                         "'train_n_batches' tem de ser inteiro") from None
+    if n_batches != batches_done:
+        raise ValueError(
+            f"checkpoint a meio da época inválido: train_n_batches "
+            f"{n_batches} != batches_done {batches_done} — os totais "
+            f"parciais não correspondem aos lotes feitos")
+
+
 def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
                 seed=0, verbose=True, weights=(1.0, 0.7, 0.3),
                 optimizer=None, rng=None, start_epoch=0,
@@ -415,6 +471,8 @@ def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
         optimizer = nn.Adam(model.params(), lr=lr)
     if history is None:
         history = []
+    if resume_mid_epoch is not None:
+        _validate_mid_epoch(resume_mid_epoch, len(train), batch_size)
     for epoch in range(start_epoch, start_epoch + epochs):
         if resume_mid_epoch is not None and epoch == start_epoch:
             tr = train_epoch(model, train, batch_size, optimizer, rng,

@@ -144,6 +144,13 @@ def main(argv=None):
     ap.add_argument("--resume", type=Path, default=None)
     args = ap.parse_args(argv)
 
+    # Revisão PR #6 (P2): --epochs 0 (ou negativo) corria zero épocas
+    # e, num resume a meio da época, guardava um checkpoint normal
+    # sem mid_epoch — a época incompleta perdia-se e um resume
+    # posterior recomeçava-a do início com pesos/Adam já atualizados.
+    if args.epochs <= 0:
+        print("ERRO: --epochs tem de ser > 0.", file=sys.stderr)
+        return 1
     if args.save_every < 0:
         print("ERRO: --save-every tem de ser >= 0 (0 = desligado).",
               file=sys.stderr)
@@ -342,13 +349,21 @@ def main(argv=None):
                   f"lote {batches_done}/{total_batches} -> {mid_path}",
                   flush=True)
 
-    history = train_model(model, train, val, epochs=args.epochs,
-                          batch_size=args.batch_size, lr=args.lr,
-                          seed=args.train_seed, weights=weights,
-                          optimizer=optimizer, rng=rng,
-                          start_epoch=start_epoch,
-                          resume_mid_epoch=mid_epoch, on_batch=on_batch,
-                          history=history)
+    try:
+        history = train_model(model, train, val, epochs=args.epochs,
+                              batch_size=args.batch_size, lr=args.lr,
+                              seed=args.train_seed, weights=weights,
+                              optimizer=optimizer, rng=rng,
+                              start_epoch=start_epoch,
+                              resume_mid_epoch=mid_epoch, on_batch=on_batch,
+                              history=history)
+    except ValueError as exc:
+        # Revisão PR #6 (P2): checkpoint a meio da época adulterado
+        # ou incompatível — a validação em rnn.train_model levanta
+        # ValueError; aqui vira ERRO e saída 1, como as outras
+        # rejeições de resume.
+        print(f"ERRO: {exc}", file=sys.stderr)
+        return 1
     elapsed = time.time() - t0
     after = evaluate(model, val, weights=weights)
     samples_after = _samples(model, char_vocab, syl_vocab,

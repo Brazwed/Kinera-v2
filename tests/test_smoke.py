@@ -960,6 +960,97 @@ def test_train_text_rnn_n_train_zero_or_negative_rejected(capsys):
     assert "--n-train" in capsys.readouterr().err
 
 
+def test_epochs_zero_or_negative_rejected_all_train_scripts(capsys):
+    """Revisão PR #6 (P2): nenhum dos três scripts de treino validava
+    --epochs — 0 corria zero épocas em silêncio e guardava um
+    checkpoint sem treinar nada. No train_text_rnn.py era pior: num
+    resume a meio da época, o checkpoint guardado perdia o mid_epoch
+    e um resume posterior recomeçava a época do início com
+    pesos/Adam já atualizados. A validação corre logo após o parse,
+    antes de qualquer leitura de ficheiro — por isso o teste não
+    precisa do dataset local."""
+    for name in ("train_text_rnn.py", "train_rnn.py", "train.py"):
+        mod = _load_script(name)
+        assert mod.main(["--epochs", "0"]) == 1, name
+        assert "--epochs" in capsys.readouterr().err, name
+        assert mod.main(["--epochs", "-1"]) == 1, name
+        assert "--epochs" in capsys.readouterr().err, name
+
+
+def test_mid_epoch_resume_rejects_tampered_checkpoint():
+    """Revisão PR #6 (P2): train_model() confiava nos valores do
+    checkpoint a meio da época (ordem, lotes feitos, totais) sem
+    verificar nada — um checkpoint adulterado ou incompatível podia
+    dar treino incompleto ou métricas erradas em silêncio. Cada
+    adulteração abaixo tem de ser rejeitada com ValueError, e o
+    caminho válido continua coberto pelo teste de resume exato."""
+    from kinera import nn
+    from kinera.rnn import RNNModel, build_rnn_sequences
+    from kinera.rnn import train_model as rnn_train_model
+
+    words = list(FALLBACK_WORDS[:20])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=200)
+    seqs = build_rnn_sequences(words, c2i, s2i)
+    train, val = seqs[:15], seqs[15:]
+
+    def _valid_mid():
+        return {"epoch_index": 1, "batches_done": 1, "total_batches": 2,
+                "order": list(range(len(train))),
+                "train_totals": {"loss": 1.0, "char_loss": 1.0,
+                                 "syl_loss": 1.0, "bound_loss": 0.1,
+                                 "char_acc": 0.5},
+                "train_n_batches": 1}
+
+    def _attempt(mid):
+        model = RNNModel(len(cv), len(sv), d=8, hidden=12, seed=SEED)
+        opt = nn.Adam(model.params(), lr=0.02)
+        rng = np.random.default_rng(SEED)
+        return rnn_train_model(model, train, val, epochs=1, batch_size=8,
+                               lr=0.02, seed=SEED, verbose=False,
+                               optimizer=opt, rng=rng, start_epoch=1,
+                               resume_mid_epoch=mid)
+
+    # Ordem a faltar um índice (outro duplicado no lugar).
+    mid = _valid_mid()
+    mid["order"] = mid["order"][:-1] + [mid["order"][0]]
+    with pytest.raises(ValueError, match="permutação"):
+        _attempt(mid)
+    # Ordem com índice fora do dataset.
+    mid = _valid_mid()
+    mid["order"][0] = len(train) + 5
+    with pytest.raises(ValueError, match="permutação"):
+        _attempt(mid)
+    # Ordem curta (len != nº de sequências).
+    mid = _valid_mid()
+    mid["order"] = mid["order"][:-1]
+    with pytest.raises(ValueError, match="permutação"):
+        _attempt(mid)
+    # Lotes feitos fora do intervalo.
+    mid = _valid_mid()
+    mid["batches_done"] = 3
+    with pytest.raises(ValueError, match="batches_done"):
+        _attempt(mid)
+    mid = _valid_mid()
+    mid["batches_done"] = -1
+    with pytest.raises(ValueError, match="batches_done"):
+        _attempt(mid)
+    # Total de lotes incompatível com dataset/batch size atuais.
+    mid = _valid_mid()
+    mid["total_batches"] = 3
+    with pytest.raises(ValueError, match="total_batches"):
+        _attempt(mid)
+    # Totais parciais que não correspondem aos lotes feitos.
+    mid = _valid_mid()
+    mid["train_n_batches"] = 0
+    with pytest.raises(ValueError, match="train_n_batches"):
+        _attempt(mid)
+    # Checkpoint incompleto (sem ordem).
+    mid = _valid_mid()
+    del mid["order"]
+    with pytest.raises(ValueError, match="incompleto"):
+        _attempt(mid)
+
+
 def test_arch_compat_rejects_mismatch():
     """Revisão PR #2: no resume, --hidden/--d diferentes dos do
     checkpoint não mudam o modelo carregado — só o relatório mentia.

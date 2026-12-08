@@ -126,6 +126,15 @@ def main(argv=None):
     ap.add_argument("--resume", type=Path, default=None)
     args = ap.parse_args(argv)
 
+    # Revisão PR #6 (P2): --epochs 0 (ou negativo) corria zero épocas
+    # em silêncio e guardava um checkpoint sem treinar nada (no
+    # train_text_rnn.py, um resume a meio da época perdia ainda o
+    # mid_epoch — ver lá). Recusar logo após o parse, antes de
+    # qualquer leitura de ficheiro.
+    if args.epochs <= 0:
+        print("ERRO: --epochs tem de ser > 0.", file=sys.stderr)
+        return 1
+
     if not RAW_CSV.exists():
         print(f"ERRO: {RAW_CSV} não existe.", file=sys.stderr)
         return 1

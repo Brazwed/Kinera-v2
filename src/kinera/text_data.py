@@ -91,11 +91,14 @@ def _is_non_latin_letter(ch):
 
 
 def is_portuguese(text):
-    """Filtro de língua: True se o texto é português (o bastante).
+    """Filtro de escrita latina, não identificação de língua: True se
+    o texto parece português o bastante para o treino.
 
     Rejeita o post se tiver QUALQUER letra de alfabeto não latino
     (CJK, cirílico, árabe, grego...) ou se mais de 2% das letras
-    estiverem fora do alfabeto português (ß, ł, ı...). Uma ou duas
+    estiverem fora do alfabeto português (ß, ł, ı...). Mas texto em
+    espanhol ou inglês, em alfabeto latino, passa — "filtrado por
+    escrita latina" é mais exato do que "só português". Uma ou duas
     palavras estrangeiras citadas num post português passam — o
     filtro é contra posts inteiros noutra língua, não contra
     citações. Sem letras nenhumas, não é português. 'º'/'ª' são
@@ -117,9 +120,10 @@ def is_portuguese(text):
 def load_blogset(csv_path):
     """Lê blogsetbr-exemplos.csv -> lista de textos limpos (posts).
 
-    Posts que não são português (is_portuguese) ficam de fora: a
-    fatia maior do BlogSet traz posts estrangeiros, e eles inchavam
-    o vocab de chars (100 -> 359, com CJK) sem ajudar o modelo.
+    Posts fora da escrita latina / com demasiadas letras fora do
+    alfabeto português (is_portuguese) ficam de fora: a fatia maior
+    do BlogSet traz posts estrangeiros, e eles inchavam o vocab de
+    chars (100 -> 359, com CJK) sem ajudar o modelo.
     """
     csv.field_size_limit(sys.maxsize)
     texts = []
