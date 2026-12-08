@@ -46,6 +46,10 @@ python scripts/build_dataset.py
 python scripts/train.py --save checkpoints/model.json
 ```
 
+O vocabulário é construído somente com as palavras de treino. Caracteres e
+sílabas da validação que não aparecem nesse vocabulário são mapeados para
+`<unk>`; as contagens e taxas ficam em `data/processed/meta.json`.
+
 ## Estrutura
 
 ```

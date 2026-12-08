@@ -66,18 +66,35 @@ def main(argv=None):
         fallback = False
     print(f"Palavras únicas carregadas: {len(words)}")
 
-    char_vocab, char_to_id, syl_vocab, syl_to_id = build_vocabs(
-        words, max_syl=args.max_syl)
     train_words, val_words = split_words(words, n_train, n_val, args.seed)
+    # Ajusta os vocabulários apenas no treino: a validação não deve
+    # influenciar as classes de char/sílaba nem o corte das 800 sílabas.
+    char_vocab, char_to_id, syl_vocab, syl_to_id = build_vocabs(
+        train_words, max_syl=args.max_syl)
     train = build_examples(train_words, char_to_id, syl_to_id, args.ctx)
     val = build_examples(val_words, char_to_id, syl_to_id, args.ctx)
     save_processed(OUT_DIR, char_vocab, syl_vocab, train, val, args.ctx)
+
+    val_char_count = sum(len(word) for word, _ in val_words)
+    val_char_unk = sum(
+        1 for word, _ in val_words for char in word if char not in char_to_id)
+    val_syl_count = sum(len(syls) for _, syls in val_words)
+    val_syl_unk = sum(
+        1 for _, syls in val_words for syl in syls if syl not in syl_to_id)
 
     meta = {"fallback": fallback,
             "n_train_words": len(train_words), "n_val_words": len(val_words),
             "n_train_positions": int(train["x_char"].shape[0]),
             "n_val_positions": int(val["x_char"].shape[0]),
-            "n_char": len(char_vocab), "n_syl": len(syl_vocab)}
+            "n_char": len(char_vocab), "n_syl": len(syl_vocab),
+            "val_char_unknown": val_char_unk,
+            "val_char_total": val_char_count,
+            "val_char_unknown_rate": (val_char_unk / val_char_count
+                                       if val_char_count else 0.0),
+            "val_syl_unknown": val_syl_unk,
+            "val_syl_total": val_syl_count,
+            "val_syl_unknown_rate": (val_syl_unk / val_syl_count
+                                     if val_syl_count else 0.0)}
     (OUT_DIR / "meta.json").write_text(json.dumps(meta, indent=2),
                                        encoding="utf-8")
     print(f"Treino: {meta['n_train_words']} palavras, "
@@ -85,6 +102,11 @@ def main(argv=None):
     print(f"Validação: {meta['n_val_words']} palavras, "
           f"{meta['n_val_positions']} posições")
     print(f"Vocab: {meta['n_char']} chars, {meta['n_syl']} sílabas")
+    print("Desconhecidos na validação: "
+          f"chars {val_char_unk}/{val_char_count} "
+          f"({meta['val_char_unknown_rate']:.2%}), "
+          f"sílabas {val_syl_unk}/{val_syl_count} "
+          f"({meta['val_syl_unknown_rate']:.2%})")
     print(f"Guardado em {OUT_DIR / 'dataset.json'}")
     return 0
 
