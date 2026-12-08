@@ -1,0 +1,3410 @@
+{
+  "checkpoint": "/home/hatch/workspace/kinera-v2/checkpoints/model-text-rnn-10x-filtered-2ep.json",
+  "generation": {
+    "n_samples": 200,
+    "prompts": [
+      "a ",
+      "eu ",
+      "hoje ",
+      "o ",
+      "o computador "
+    ],
+    "temperature": 0.8,
+    "top_k": null,
+    "max_len": 120,
+    "seed": 0,
+    "n_per_prompt": 40,
+    "total_generated_chars": 16744
+  },
+  "lexicon": {
+    "source": "silabas_pt/syls.csv coluna word",
+    "n_unique": 155323,
+    "limitation": "CORREÇÃO IMPORTANTE: o silabas-pt não contém muitas palavras comuns (as/os/da/das/dos/na/sua/suas/seus/ela/aos/está/estão/tem/queria/uns/umas). A taxa lexical de 13,1% medida só contra ele subestima fortemente o português real. Contra a união silabas-pt + palavras com freq>=5 no BlogSet 10x (dados de treino), a taxa é 39.9%. Ver 'lexicon_blogset_correction'."
+  },
+  "tokens": {
+    "n_total_generated": 2460,
+    "n_real": 323,
+    "n_invented": 2137,
+    "lexical_rate": 0.1313,
+    "unique_real": 111,
+    "unique_invented": 1622,
+    "note": "Tokens do prompt excluídos; só o texto gerado conta."
+  },
+  "lexical_rate_by_prompt": {
+    "a ": {
+      "n": 530,
+      "real": 66,
+      "inv": 464,
+      "lex_rate": 0.1245
+    },
+    "eu ": {
+      "n": 519,
+      "real": 71,
+      "inv": 448,
+      "lex_rate": 0.1368
+    },
+    "hoje ": {
+      "n": 462,
+      "real": 58,
+      "inv": 404,
+      "lex_rate": 0.1255
+    },
+    "o ": {
+      "n": 500,
+      "real": 60,
+      "inv": 440,
+      "lex_rate": 0.12
+    },
+    "o computador ": {
+      "n": 449,
+      "real": 68,
+      "inv": 381,
+      "lex_rate": 0.1514
+    }
+  },
+  "lexical_rate_by_length": {
+    "1": {
+      "n": 77,
+      "real": 42,
+      "inv": 35,
+      "lex_rate": 0.5455
+    },
+    "2": {
+      "n": 256,
+      "real": 80,
+      "inv": 176,
+      "lex_rate": 0.3125
+    },
+    "3": {
+      "n": 327,
+      "real": 99,
+      "inv": 228,
+      "lex_rate": 0.3028
+    },
+    "4": {
+      "n": 249,
+      "real": 53,
+      "inv": 196,
+      "lex_rate": 0.2129
+    },
+    "5": {
+      "n": 327,
+      "real": 32,
+      "inv": 295,
+      "lex_rate": 0.0979
+    },
+    "6": {
+      "n": 318,
+      "real": 13,
+      "inv": 305,
+      "lex_rate": 0.0409
+    },
+    "7": {
+      "n": 274,
+      "real": 1,
+      "inv": 273,
+      "lex_rate": 0.0036
+    },
+    "8": {
+      "n": 240,
+      "real": 3,
+      "inv": 237,
+      "lex_rate": 0.0125
+    },
+    "9": {
+      "n": 141,
+      "real": 0,
+      "inv": 141,
+      "lex_rate": 0.0
+    },
+    "10": {
+      "n": 95,
+      "real": 0,
+      "inv": 95,
+      "lex_rate": 0.0
+    },
+    "11": {
+      "n": 70,
+      "real": 0,
+      "inv": 70,
+      "lex_rate": 0.0
+    },
+    "12": {
+      "n": 41,
+      "real": 0,
+      "inv": 41,
+      "lex_rate": 0.0
+    },
+    "13": {
+      "n": 20,
+      "real": 0,
+      "inv": 20,
+      "lex_rate": 0.0
+    },
+    "14": {
+      "n": 10,
+      "real": 0,
+      "inv": 10,
+      "lex_rate": 0.0
+    },
+    "15": {
+      "n": 9,
+      "real": 0,
+      "inv": 9,
+      "lex_rate": 0.0
+    },
+    "16": {
+      "n": 2,
+      "real": 0,
+      "inv": 2,
+      "lex_rate": 0.0
+    },
+    "17": {
+      "n": 2,
+      "real": 0,
+      "inv": 2,
+      "lex_rate": 0.0
+    },
+    "18": {
+      "n": 1,
+      "real": 0,
+      "inv": 1,
+      "lex_rate": 0.0
+    },
+    "22": {
+      "n": 1,
+      "real": 0,
+      "inv": 1,
+      "lex_rate": 0.0
+    }
+  },
+  "length_distribution": {
+    "invented": {
+      "n": 2137,
+      "mean": 6.12,
+      "median": 6,
+      "dist": {
+        "1": 35,
+        "2": 176,
+        "3": 228,
+        "4": 196,
+        "5": 295,
+        "6": 305,
+        "7": 273,
+        "8": 237,
+        "9": 141,
+        "10": 95,
+        "11": 70,
+        "12": 41,
+        "13": 20,
+        "14": 10,
+        "15": 9,
+        "16": 2,
+        "17": 2,
+        "18": 1,
+        "22": 1
+      }
+    },
+    "real": {
+      "n": 323,
+      "mean": 3.03,
+      "median": 3,
+      "dist": {
+        "1": 42,
+        "2": 80,
+        "3": 99,
+        "4": 53,
+        "5": 32,
+        "6": 13,
+        "7": 1,
+        "8": 3
+      }
+    }
+  },
+  "levenshtein_sample": {
+    "n": 250,
+    "dist_counts": {
+      "1": 117,
+      "2": 80,
+      "3": 32,
+      "4": 12,
+      "5": 7,
+      "6": 2
+    },
+    "dist_pct": {
+      "1": 0.468,
+      "2": 0.32,
+      "3": 0.128,
+      "4": 0.048,
+      "5": 0.028,
+      "6": 0.008
+    },
+    "pct_dist1": 0.468,
+    "pct_dist_le2": 0.788,
+    "pct_dist_ge3": 0.212,
+    "details": {
+      "abgreinsenta": {
+        "dist": 5,
+        "nearest": "abcindente"
+      },
+      "ablabiannstana": {
+        "dist": 6,
+        "nearest": "alabandina"
+      },
+      "acaltá": {
+        "dist": 2,
+        "nearest": "acajá"
+      },
+      "acuardantinas": {
+        "dist": 4,
+        "nearest": "aguardentia"
+      },
+      "afnças": {
+        "dist": 2,
+        "nearest": "andas"
+      },
+      "aguinandes": {
+        "dist": 3,
+        "nearest": "guisantes"
+      },
+      "aixo": {
+        "dist": 1,
+        "nearest": "afixo"
+      },
+      "alabadwa": {
+        "dist": 2,
+        "nearest": "alabanda"
+      },
+      "alardas": {
+        "dist": 2,
+        "nearest": "abarcas"
+      },
+      "alas": {
+        "dist": 1,
+        "nearest": "ala"
+      },
+      "alasa": {
+        "dist": 1,
+        "nearest": "alaga"
+      },
+      "alcites": {
+        "dist": 2,
+        "nearest": "albite"
+      },
+      "ales": {
+        "dist": 1,
+        "nearest": "aleu"
+      },
+      "algume": {
+        "dist": 1,
+        "nearest": "albume"
+      },
+      "algumes": {
+        "dist": 1,
+        "nearest": "algures"
+      },
+      "algumos": {
+        "dist": 2,
+        "nearest": "albumose"
+      },
+      "algunda": {
+        "dist": 2,
+        "nearest": "agenda"
+      },
+      "algundia": {
+        "dist": 3,
+        "nearest": "afundir"
+      },
+      "algunudras": {
+        "dist": 4,
+        "nearest": "alguidar"
+      },
+      "aliga": {
+        "dist": 1,
+        "nearest": "alaga"
+      },
+      "alizando": {
+        "dist": 2,
+        "nearest": "aliado"
+      },
+      "amos": {
+        "dist": 1,
+        "nearest": "ambos"
+      },
+      "antemelizet": {
+        "dist": 4,
+        "nearest": "antedizer"
+      },
+      "antittaires": {
+        "dist": 4,
+        "nearest": "antiaéreo"
+      },
+      "aos": {
+        "dist": 1,
+        "nearest": "ao"
+      },
+      "arra": {
+        "dist": 1,
+        "nearest": "abra"
+      },
+      "as": {
+        "dist": 1,
+        "nearest": "a"
+      },
+      "ausepalhende": {
+        "dist": 5,
+        "nearest": "absemelhante"
+      },
+      "baces": {
+        "dist": 1,
+        "nearest": "bases"
+      },
+      "belhou": {
+        "dist": 1,
+        "nearest": "belho"
+      },
+      "bensta": {
+        "dist": 1,
+        "nearest": "benta"
+      },
+      "brabrados": {
+        "dist": 2,
+        "nearest": "bradados"
+      },
+      "bregia": {
+        "dist": 1,
+        "nearest": "brega"
+      },
+      "canas": {
+        "dist": 1,
+        "nearest": "cana"
+      },
+      "candes": {
+        "dist": 1,
+        "nearest": "cande"
+      },
+      "canti": {
+        "dist": 1,
+        "nearest": "anti"
+      },
+      "centas": {
+        "dist": 2,
+        "nearest": "benta"
+      },
+      "coitram": {
+        "dist": 2,
+        "nearest": "citral"
+      },
+      "coltimos": {
+        "dist": 3,
+        "nearest": "celtismo"
+      },
+      "complegam": {
+        "dist": 2,
+        "nearest": "completar"
+      },
+      "confor": {
+        "dist": 1,
+        "nearest": "condor"
+      },
+      "corsen": {
+        "dist": 2,
+        "nearest": "corcel"
+      },
+      "dareclio": {
+        "dist": 3,
+        "nearest": "arreceio"
+      },
+      "dealgam": {
+        "dist": 2,
+        "nearest": "dalgum"
+      },
+      "deixamentando": {
+        "dist": 4,
+        "nearest": "alimentando"
+      },
+      "delandes": {
+        "dist": 2,
+        "nearest": "zelandesa"
+      },
+      "delas": {
+        "dist": 1,
+        "nearest": "degas"
+      },
+      "deles": {
+        "dist": 1,
+        "nearest": "dele"
+      },
+      "dem": {
+        "dist": 1,
+        "nearest": "adem"
+      },
+      "den": {
+        "dist": 1,
+        "nearest": "de"
+      },
+      "densos": {
+        "dist": 1,
+        "nearest": "denso"
+      },
+      "depoulia": {
+        "dist": 3,
+        "nearest": "debulha"
+      },
+      "deres": {
+        "dist": 1,
+        "nearest": "dares"
+      },
+      "derevidas": {
+        "dist": 3,
+        "nearest": "atrevida"
+      },
+      "deria": {
+        "dist": 1,
+        "nearest": "deia"
+      },
+      "derou": {
+        "dist": 2,
+        "nearest": "cerol"
+      },
+      "destarandar": {
+        "dist": 2,
+        "nearest": "desaranhar"
+      },
+      "destarda": {
+        "dist": 1,
+        "nearest": "descarda"
+      },
+      "destou": {
+        "dist": 1,
+        "nearest": "destom"
+      },
+      "destão": {
+        "dist": 1,
+        "nearest": "cestão"
+      },
+      "deu": {
+        "dist": 1,
+        "nearest": "de"
+      },
+      "dimara": {
+        "dist": 1,
+        "nearest": "dâmara"
+      },
+      "dinnicam": {
+        "dist": 3,
+        "nearest": "biónica"
+      },
+      "dissa": {
+        "dist": 1,
+        "nearest": "bissa"
+      },
+      "disseu": {
+        "dist": 1,
+        "nearest": "isseu"
+      },
+      "distou": {
+        "dist": 1,
+        "nearest": "disto"
+      },
+      "diver": {
+        "dist": 1,
+        "nearest": "dever"
+      },
+      "doqueles": {
+        "dist": 2,
+        "nearest": "daquele"
+      },
+      "dou": {
+        "dist": 1,
+        "nearest": "do"
+      },
+      "dows": {
+        "dist": 1,
+        "nearest": "dois"
+      },
+      "duatilorau": {
+        "dist": 4,
+        "nearest": "cuailou"
+      },
+      "efertano": {
+        "dist": 2,
+        "nearest": "edetano"
+      },
+      "eland": {
+        "dist": 2,
+        "nearest": "alana"
+      },
+      "elloname": {
+        "dist": 3,
+        "nearest": "alganame"
+      },
+      "embarando": {
+        "dist": 2,
+        "nearest": "ambarado"
+      },
+      "emens": {
+        "dist": 2,
+        "nearest": "ameno"
+      },
+      "ementes": {
+        "dist": 1,
+        "nearest": "mentes"
+      },
+      "emicio": {
+        "dist": 2,
+        "nearest": "amicto"
+      },
+      "emprondo": {
+        "dist": 1,
+        "nearest": "emproado"
+      },
+      "en": {
+        "dist": 1,
+        "nearest": "e"
+      },
+      "enans": {
+        "dist": 2,
+        "nearest": "anais"
+      },
+      "enclandas": {
+        "dist": 2,
+        "nearest": "encanas"
+      },
+      "ensartargo": {
+        "dist": 2,
+        "nearest": "ensartar"
+      },
+      "entegem": {
+        "dist": 2,
+        "nearest": "lentigem"
+      },
+      "entra": {
+        "dist": 1,
+        "nearest": "engra"
+      },
+      "entradas": {
+        "dist": 1,
+        "nearest": "entrada"
+      },
+      "entretritu": {
+        "dist": 3,
+        "nearest": "enterite"
+      },
+      "envilas": {
+        "dist": 2,
+        "nearest": "ensilar"
+      },
+      "esp": {
+        "dist": 2,
+        "nearest": "asa"
+      },
+      "esporanannd": {
+        "dist": 4,
+        "nearest": "esporada"
+      },
+      "esposta": {
+        "dist": 1,
+        "nearest": "emposta"
+      },
+      "essos": {
+        "dist": 2,
+        "nearest": "besso"
+      },
+      "estalmos": {
+        "dist": 2,
+        "nearest": "escalmo"
+      },
+      "estam": {
+        "dist": 1,
+        "nearest": "estai"
+      },
+      "estavando": {
+        "dist": 1,
+        "nearest": "estavanado"
+      },
+      "estaver": {
+        "dist": 2,
+        "nearest": "esbater"
+      },
+      "estor": {
+        "dist": 1,
+        "nearest": "estar"
+      },
+      "estoru": {
+        "dist": 1,
+        "nearest": "estore"
+      },
+      "estos": {
+        "dist": 1,
+        "nearest": "esto"
+      },
+      "estpicau": {
+        "dist": 2,
+        "nearest": "estica"
+      },
+      "estram": {
+        "dist": 1,
+        "nearest": "estrame"
+      },
+      "etandas": {
+        "dist": 2,
+        "nearest": "andas"
+      },
+      "eutic": {
+        "dist": 2,
+        "nearest": "butiá"
+      },
+      "expestes": {
+        "dist": 3,
+        "nearest": "aprestes"
+      },
+      "facia": {
+        "dist": 1,
+        "nearest": "afacia"
+      },
+      "fat": {
+        "dist": 1,
+        "nearest": "fan"
+      },
+      "fazerelmas": {
+        "dist": 4,
+        "nearest": "afazeres"
+      },
+      "ferguntes": {
+        "dist": 3,
+        "nearest": "fagundes"
+      },
+      "fertem": {
+        "dist": 1,
+        "nearest": "fartem"
+      },
+      "firem": {
+        "dist": 2,
+        "nearest": "efireu"
+      },
+      "flontecica": {
+        "dist": 3,
+        "nearest": "fonteca"
+      },
+      "fordos": {
+        "dist": 1,
+        "nearest": "fordo"
+      },
+      "fosta": {
+        "dist": 1,
+        "nearest": "bosta"
+      },
+      "frans": {
+        "dist": 2,
+        "nearest": "aranã"
+      },
+      "fui": {
+        "dist": 1,
+        "nearest": "fi"
+      },
+      "gantanho": {
+        "dist": 1,
+        "nearest": "antanho"
+      },
+      "havas": {
+        "dist": 1,
+        "nearest": "haras"
+      },
+      "havpantas": {
+        "dist": 3,
+        "nearest": "carpanta"
+      },
+      "imas": {
+        "dist": 1,
+        "nearest": "mas"
+      },
+      "imentas": {
+        "dist": 2,
+        "nearest": "amenta"
+      },
+      "imos": {
+        "dist": 1,
+        "nearest": "imo"
+      },
+      "infrufezeria": {
+        "dist": 5,
+        "nearest": "enfrutecer"
+      },
+      "inokei": {
+        "dist": 3,
+        "nearest": "anori"
+      },
+      "insão": {
+        "dist": 1,
+        "nearest": "jinsão"
+      },
+      "intaxe": {
+        "dist": 1,
+        "nearest": "sintaxe"
+      },
+      "jacando": {
+        "dist": 2,
+        "nearest": "acanho"
+      },
+      "jando": {
+        "dist": 1,
+        "nearest": "bando"
+      },
+      "julinha": {
+        "dist": 1,
+        "nearest": "lulinha"
+      },
+      "jupendo": {
+        "dist": 2,
+        "nearest": "jucundo"
+      },
+      "lias": {
+        "dist": 1,
+        "nearest": "lia"
+      },
+      "lintando": {
+        "dist": 2,
+        "nearest": "cintado"
+      },
+      "livanda": {
+        "dist": 1,
+        "nearest": "lavanda"
+      },
+      "loga": {
+        "dist": 1,
+        "nearest": "boga"
+      },
+      "luallamenuns": {
+        "dist": 5,
+        "nearest": "lealdamento"
+      },
+      "ma": {
+        "dist": 1,
+        "nearest": "a"
+      },
+      "maisenta": {
+        "dist": 1,
+        "nearest": "maisena"
+      },
+      "maiserficamos": {
+        "dist": 5,
+        "nearest": "gaseificado"
+      },
+      "memal": {
+        "dist": 1,
+        "nearest": "hemal"
+      },
+      "menucciia": {
+        "dist": 3,
+        "nearest": "mendácia"
+      },
+      "meunas": {
+        "dist": 2,
+        "nearest": "mecenas"
+      },
+      "mostandis": {
+        "dist": 3,
+        "nearest": "moandim"
+      },
+      "mostrau": {
+        "dist": 1,
+        "nearest": "mostra"
+      },
+      "muitos": {
+        "dist": 1,
+        "nearest": "muito"
+      },
+      "na": {
+        "dist": 1,
+        "nearest": "a"
+      },
+      "nampreticam": {
+        "dist": 4,
+        "nearest": "impeticar"
+      },
+      "nonfinha": {
+        "dist": 1,
+        "nearest": "noninha"
+      },
+      "nossa": {
+        "dist": 1,
+        "nearest": "bossa"
+      },
+      "nossos": {
+        "dist": 1,
+        "nearest": "nosso"
+      },
+      "numas": {
+        "dist": 1,
+        "nearest": "nimas"
+      },
+      "numpara": {
+        "dist": 2,
+        "nearest": "nulípara"
+      },
+      "nunta": {
+        "dist": 1,
+        "nearest": "junta"
+      },
+      "nãos": {
+        "dist": 1,
+        "nearest": "naos"
+      },
+      "nóstinan": {
+        "dist": 3,
+        "nearest": "castina"
+      },
+      "oblambrando": {
+        "dist": 3,
+        "nearest": "alambrado"
+      },
+      "oder": {
+        "dist": 1,
+        "nearest": "foder"
+      },
+      "oli": {
+        "dist": 1,
+        "nearest": "ali"
+      },
+      "omos": {
+        "dist": 2,
+        "nearest": "ambos"
+      },
+      "os": {
+        "dist": 1,
+        "nearest": "nos"
+      },
+      "ouqueci": {
+        "dist": 2,
+        "nearest": "muqueca"
+      },
+      "outry": {
+        "dist": 1,
+        "nearest": "outro"
+      },
+      "paberos": {
+        "dist": 3,
+        "nearest": "abegoa"
+      },
+      "pairent": {
+        "dist": 2,
+        "nearest": "parente"
+      },
+      "paisen": {
+        "dist": 2,
+        "nearest": "maisena"
+      },
+      "palquires": {
+        "dist": 3,
+        "nearest": "algures"
+      },
+      "pascoltimos": {
+        "dist": 4,
+        "nearest": "rascolnismo"
+      },
+      "passitia": {
+        "dist": 2,
+        "nearest": "passista"
+      },
+      "passofdes": {
+        "dist": 3,
+        "nearest": "passa-dez"
+      },
+      "passouintos": {
+        "dist": 4,
+        "nearest": "assorino"
+      },
+      "pauros": {
+        "dist": 2,
+        "nearest": "auroso"
+      },
+      "pegendo": {
+        "dist": 2,
+        "nearest": "elegendo"
+      },
+      "peiran": {
+        "dist": 2,
+        "nearest": "apeirar"
+      },
+      "pemes": {
+        "dist": 1,
+        "nearest": "pomes"
+      },
+      "pensa": {
+        "dist": 1,
+        "nearest": "apensa"
+      },
+      "pentuam": {
+        "dist": 2,
+        "nearest": "penta"
+      },
+      "percacio": {
+        "dist": 1,
+        "nearest": "percócio"
+      },
+      "perga": {
+        "dist": 1,
+        "nearest": "parga"
+      },
+      "persando": {
+        "dist": 2,
+        "nearest": "desando"
+      },
+      "perípração": {
+        "dist": 2,
+        "nearest": "peragração"
+      },
+      "pessans": {
+        "dist": 2,
+        "nearest": "bessana"
+      },
+      "pindes": {
+        "dist": 2,
+        "nearest": "binde"
+      },
+      "pirmas": {
+        "dist": 2,
+        "nearest": "firma"
+      },
+      "pistio": {
+        "dist": 1,
+        "nearest": "pastio"
+      },
+      "pordei": {
+        "dist": 2,
+        "nearest": "bordel"
+      },
+      "portamencer": {
+        "dist": 3,
+        "nearest": "fortalecer"
+      },
+      "portem": {
+        "dist": 1,
+        "nearest": "porte"
+      },
+      "portura": {
+        "dist": 1,
+        "nearest": "portuga"
+      },
+      "portões": {
+        "dist": 2,
+        "nearest": "forties"
+      },
+      "pregentas": {
+        "dist": 2,
+        "nearest": "pregunta"
+      },
+      "prexalentras": {
+        "dist": 4,
+        "nearest": "realentar"
+      },
+      "prittina": {
+        "dist": 2,
+        "nearest": "eritrina"
+      },
+      "pro": {
+        "dist": 1,
+        "nearest": "aro"
+      },
+      "procl": {
+        "dist": 1,
+        "nearest": "proco"
+      },
+      "prou": {
+        "dist": 1,
+        "nearest": "grou"
+      },
+      "queinão": {
+        "dist": 1,
+        "nearest": "queimão"
+      },
+      "quemi": {
+        "dist": 1,
+        "nearest": "quem"
+      },
+      "quentares": {
+        "dist": 2,
+        "nearest": "quentar"
+      },
+      "quenturans": {
+        "dist": 2,
+        "nearest": "quentura"
+      },
+      "querandes": {
+        "dist": 3,
+        "nearest": "quedes"
+      },
+      "querica": {
+        "dist": 1,
+        "nearest": "querida"
+      },
+      "querturam": {
+        "dist": 2,
+        "nearest": "quentura"
+      },
+      "recandeus": {
+        "dist": 3,
+        "nearest": "recadear"
+      },
+      "recias": {
+        "dist": 2,
+        "nearest": "areias"
+      },
+      "recilia": {
+        "dist": 2,
+        "nearest": "cecília"
+      },
+      "relementes": {
+        "dist": 2,
+        "nearest": "relesmente"
+      },
+      "rerálicendes": {
+        "dist": 5,
+        "nearest": "berlinde"
+      },
+      "reuperdeneroca": {
+        "dist": 6,
+        "nearest": "repreensora"
+      },
+      "rferoas": {
+        "dist": 3,
+        "nearest": "aferrar"
+      },
+      "rilhe": {
+        "dist": 2,
+        "nearest": "arilho"
+      },
+      "saberia": {
+        "dist": 1,
+        "nearest": "sabeia"
+      },
+      "sabram": {
+        "dist": 1,
+        "nearest": "sabra"
+      },
+      "scisent": {
+        "dist": 3,
+        "nearest": "acidente"
+      },
+      "semas": {
+        "dist": 1,
+        "nearest": "sema"
+      },
+      "sentakum": {
+        "dist": 3,
+        "nearest": "santarém"
+      },
+      "sentam": {
+        "dist": 1,
+        "nearest": "sentar"
+      },
+      "sentica": {
+        "dist": 1,
+        "nearest": "entica"
+      },
+      "sentidas": {
+        "dist": 2,
+        "nearest": "senoidal"
+      },
+      "simora": {
+        "dist": 1,
+        "nearest": "simira"
+      },
+      "sou": {
+        "dist": 1,
+        "nearest": "hou"
+      },
+      "suai": {
+        "dist": 1,
+        "nearest": "guai"
+      },
+      "tam": {
+        "dist": 1,
+        "nearest": "tai"
+      },
+      "tamaram": {
+        "dist": 1,
+        "nearest": "tamaral"
+      },
+      "tansos": {
+        "dist": 1,
+        "nearest": "tanos"
+      },
+      "taria": {
+        "dist": 1,
+        "nearest": "baria"
+      },
+      "temindes": {
+        "dist": 3,
+        "nearest": "endes"
+      },
+      "temindo": {
+        "dist": 1,
+        "nearest": "temido"
+      },
+      "tertres": {
+        "dist": 2,
+        "nearest": "teres"
+      },
+      "tingístana": {
+        "dist": 3,
+        "nearest": "tingitano"
+      },
+      "tiras": {
+        "dist": 1,
+        "nearest": "tira"
+      },
+      "todfas": {
+        "dist": 2,
+        "nearest": "toda"
+      },
+      "tos": {
+        "dist": 1,
+        "nearest": "etos"
+      },
+      "traas": {
+        "dist": 2,
+        "nearest": "arras"
+      },
+      "trantis": {
+        "dist": 2,
+        "nearest": "traites"
+      },
+      "turgon": {
+        "dist": 2,
+        "nearest": "burgo"
+      },
+      "turguntes": {
+        "dist": 2,
+        "nearest": "turgente"
+      },
+      "umainos": {
+        "dist": 3,
+        "nearest": "acarinos"
+      },
+      "umaleturanhos": {
+        "dist": 5,
+        "nearest": "martaranho"
+      },
+      "umaloneu": {
+        "dist": 2,
+        "nearest": "maroneu"
+      },
+      "unos": {
+        "dist": 1,
+        "nearest": "nos"
+      },
+      "upeles": {
+        "dist": 2,
+        "nearest": "pele"
+      },
+      "vectar": {
+        "dist": 1,
+        "nearest": "vector"
+      },
+      "velas": {
+        "dist": 1,
+        "nearest": "vela"
+      },
+      "vem": {
+        "dist": 1,
+        "nearest": "bem"
+      },
+      "veverias": {
+        "dist": 2,
+        "nearest": "deveras"
+      },
+      "vias": {
+        "dist": 1,
+        "nearest": "via"
+      },
+      "vilmeas": {
+        "dist": 3,
+        "nearest": "chúmeas"
+      },
+      "vintra": {
+        "dist": 2,
+        "nearest": "biltra"
+      },
+      "virou": {
+        "dist": 1,
+        "nearest": "viro"
+      },
+      "viziss": {
+        "dist": 2,
+        "nearest": "vizir"
+      },
+      "votos": {
+        "dist": 1,
+        "nearest": "voto"
+      },
+      "westives": {
+        "dist": 3,
+        "nearest": "bastiães"
+      }
+    }
+  },
+  "prefix3": {
+    "invented_unique_n": 1622,
+    "share_first3_with_real": 1539,
+    "pct_share_first3": 0.9488,
+    "is_prefix_of_real_word": 269,
+    "pct_is_prefix_of_real": 0.1658
+  },
+  "syllable_segmentation": {
+    "invented_segmentable_into_checkpoint_syllables": 1244,
+    "invented_n": 1622,
+    "pct_invented_segmentable": 0.767,
+    "real_control_segmentable": 109,
+    "real_control_n": 111,
+    "pct_real_control_segmentable": 0.982,
+    "note": "Controle: palavras reais também se decompõem quase sempre, porque o vocabulário de sílabas inclui peças de 1-2 letras; segmentabilidade sozinha não distingue real de inventada."
+  },
+  "two_word_split": {
+    "invented_splittable_into_two_real_words": 131,
+    "pct": 0.0808,
+    "examples": [
+      [
+        "aca",
+        "banga"
+      ],
+      [
+        "aca",
+        "cio"
+      ],
+      [
+        "al",
+        "antes"
+      ],
+      [
+        "al",
+        "asa"
+      ],
+      [
+        "ala",
+        "vida"
+      ],
+      [
+        "al",
+        "ementa"
+      ],
+      [
+        "al",
+        "guia"
+      ],
+      [
+        "al",
+        "gume"
+      ],
+      [
+        "al",
+        "gunda"
+      ],
+      [
+        "ali",
+        "bar"
+      ],
+      [
+        "al",
+        "oi"
+      ],
+      [
+        "al",
+        "ou"
+      ],
+      [
+        "al",
+        "tum"
+      ],
+      [
+        "anti",
+        "co"
+      ],
+      [
+        "bel",
+        "hou"
+      ],
+      [
+        "bua",
+        "gau"
+      ],
+      [
+        "ca",
+        "maga"
+      ],
+      [
+        "ca",
+        "mas"
+      ],
+      [
+        "ca",
+        "ter"
+      ],
+      [
+        "cobre",
+        "gando"
+      ]
+    ]
+  },
+  "eos_truncation_repetition": {
+    "eos_terminated_lt120": 107,
+    "truncated_at_120": 93,
+    "pct_eos": 0.535,
+    "samples_with_repeated_word_or_bigram": 5,
+    "pct_with_repetition": 0.025,
+    "very_short_samples_le2_words": 19
+  },
+  "most_common_invented": [
+    {
+      "word": "as",
+      "count": 53
+    },
+    {
+      "word": "os",
+      "count": 50
+    },
+    {
+      "word": "des",
+      "count": 45
+    },
+    {
+      "word": "sua",
+      "count": 39
+    },
+    {
+      "word": "da",
+      "count": 24
+    },
+    {
+      "word": "está",
+      "count": 22
+    },
+    {
+      "word": "aos",
+      "count": 20
+    },
+    {
+      "word": "é",
+      "count": 16
+    },
+    {
+      "word": "suas",
+      "count": 11
+    },
+    {
+      "word": "queria",
+      "count": 11
+    },
+    {
+      "word": "emas",
+      "count": 11
+    },
+    {
+      "word": "dos",
+      "count": 10
+    },
+    {
+      "word": "na",
+      "count": 10
+    },
+    {
+      "word": "tem",
+      "count": 10
+    },
+    {
+      "word": "au",
+      "count": 9
+    },
+    {
+      "word": "d",
+      "count": 8
+    },
+    {
+      "word": "ela",
+      "count": 7
+    },
+    {
+      "word": "das",
+      "count": 7
+    },
+    {
+      "word": "sou",
+      "count": 7
+    },
+    {
+      "word": "deres",
+      "count": 7
+    },
+    {
+      "word": "seus",
+      "count": 7
+    },
+    {
+      "word": "es",
+      "count": 6
+    },
+    {
+      "word": "esta",
+      "count": 6
+    },
+    {
+      "word": "outras",
+      "count": 5
+    },
+    {
+      "word": "faz",
+      "count": 5
+    },
+    {
+      "word": "amas",
+      "count": 5
+    },
+    {
+      "word": "deras",
+      "count": 5
+    },
+    {
+      "word": "vai",
+      "count": 5
+    },
+    {
+      "word": "ex",
+      "count": 5
+    },
+    {
+      "word": "querá",
+      "count": 4
+    }
+  ],
+  "most_common_real": [
+    {
+      "word": "de",
+      "count": 38
+    },
+    {
+      "word": "a",
+      "count": 30
+    },
+    {
+      "word": "não",
+      "count": 18
+    },
+    {
+      "word": "que",
+      "count": 14
+    },
+    {
+      "word": "mais",
+      "count": 14
+    },
+    {
+      "word": "deus",
+      "count": 14
+    },
+    {
+      "word": "em",
+      "count": 12
+    },
+    {
+      "word": "seu",
+      "count": 8
+    },
+    {
+      "word": "no",
+      "count": 8
+    },
+    {
+      "word": "eu",
+      "count": 7
+    },
+    {
+      "word": "mas",
+      "count": 7
+    },
+    {
+      "word": "nos",
+      "count": 7
+    },
+    {
+      "word": "o",
+      "count": 6
+    },
+    {
+      "word": "e",
+      "count": 5
+    },
+    {
+      "word": "bem",
+      "count": 5
+    },
+    {
+      "word": "ser",
+      "count": 4
+    },
+    {
+      "word": "ou",
+      "count": 4
+    },
+    {
+      "word": "este",
+      "count": 3
+    },
+    {
+      "word": "um",
+      "count": 3
+    },
+    {
+      "word": "são",
+      "count": 3
+    },
+    {
+      "word": "elo",
+      "count": 3
+    },
+    {
+      "word": "do",
+      "count": 3
+    },
+    {
+      "word": "por",
+      "count": 3
+    },
+    {
+      "word": "tão",
+      "count": 3
+    },
+    {
+      "word": "deixa",
+      "count": 3
+    },
+    {
+      "word": "comes",
+      "count": 3
+    },
+    {
+      "word": "fez",
+      "count": 3
+    },
+    {
+      "word": "dei",
+      "count": 3
+    },
+    {
+      "word": "enta",
+      "count": 2
+    },
+    {
+      "word": "quendo",
+      "count": 2
+    }
+  ],
+  "invented_examples_with_context": [
+    {
+      "word": "as",
+      "count": 53,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o nãos este pertam deles vulceltecisas enclutares as reselos em outras vemper outtras que faz ela blatigues emé da rofenti"
+        },
+        {
+          "prompt": "o ",
+          "text": "o o lizeras as vis) ser antico esteres."
+        }
+      ]
+    },
+    {
+      "word": "os",
+      "count": 50,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o a sobre parguntras das disso os preparemas pertando os esticaos seu umaus anai quenturans mantidas anos - cometica."
+        },
+        {
+          "prompt": "o ",
+          "text": "o alibar aunem destereu esticita das brate bemos 2 yer as encabos os pratal comperdos enta empores ser estram é de todagua"
+        }
+      ]
+    },
+    {
+      "word": "des",
+      "count": 45,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o exestandemendas dessua da hishem da litas valmens destarandar der palturam belexia prindas destos des um lizem empores d"
+        },
+        {
+          "prompt": "o ",
+          "text": "o mais licelemos des tertus marenha, sua legandiram os viça des dortandeces, de propardo des operíte aixo parda , des tos "
+        }
+      ]
+    },
+    {
+      "word": "sua",
+      "count": 39,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o cluane amas flertidas suas pades querios, quemi abrauletinda, mais fermos livanda sua atamos angradando sua mol ematiava"
+        },
+        {
+          "prompt": "o ",
+          "text": "o sua alghações."
+        }
+      ]
+    },
+    {
+      "word": "da",
+      "count": 24,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o nãos este pertam deles vulceltecisas enclutares as reselos em outras vemper outtras que faz ela blatigues emé da rofenti"
+        },
+        {
+          "prompt": "o ",
+          "text": "o exestandemendas dessua da hishem da litas valmens destarandar der palturam belexia prindas destos des um lizem empores d"
+        }
+      ]
+    },
+    {
+      "word": "está",
+      "count": 22,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o imamplilhamisas pirmas (semas está não seca no jacando doturas nossos pordendo, encola as petententípes as entranas colé"
+        },
+        {
+          "prompt": "o ",
+          "text": "o amarsutos destarem deu invecando sorá destão: os vezes está estua as ro sabbecores estentifires."
+        }
+      ]
+    },
+    {
+      "word": "aos",
+      "count": 20,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o sua precica aos lormas quanhamcraram estravans."
+        },
+        {
+          "prompt": "o ",
+          "text": "o umos 5 au psonha dantimença outra intinha elo vilia aos os tou ergues vemos des esti não tem estavarai a vilaralas procl"
+        }
+      ]
+    },
+    {
+      "word": "é",
+      "count": 16,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o alibar aunem destereu esticita das brate bemos 2 yer as encabos os pratal comperdos enta empores ser estram é de todagua"
+        },
+        {
+          "prompt": "a ",
+          "text": "a a bensta pensando nas, peponsengos destaram ames é indecicou estoru-lão camaga marelus os estavando mos"
+        }
+      ]
+    },
+    {
+      "word": "suas",
+      "count": 11,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o cluane amas flertidas suas pades querios, quemi abrauletinda, mais fermos livanda sua atamos angradando sua mol ematiava"
+        },
+        {
+          "prompt": "a ",
+          "text": "a queria varencas: emperia sua mais dexecandendo os lias rerálicendes deide eutromeras de procisenam jando au seu as suas "
+        }
+      ]
+    },
+    {
+      "word": "queria",
+      "count": 11,
+      "contexts": [
+        {
+          "prompt": "a ",
+          "text": "a queria varencas: emperia sua mais dexecandendo os lias rerálicendes deide eutromeras de procisenam jando au seu as suas "
+        },
+        {
+          "prompt": "a ",
+          "text": "a a minessa esportanias queria esporam estas queriantes algundia ansegui obando no realde entecen da crastanses nossou osf"
+        }
+      ]
+    },
+    {
+      "word": "emas",
+      "count": 11,
+      "contexts": [
+        {
+          "prompt": "a ",
+          "text": "a senhem atuas bregia mentas queria enson, vem as segundires está podes emas, fesens os outras pergantum degam encisa eman"
+        },
+        {
+          "prompt": "a ",
+          "text": "a a exemprecias pergencio topem, aos contirciada deria emas corsen aos umalm constou está empordanzo alabros proterentacia"
+        }
+      ]
+    },
+    {
+      "word": "dos",
+      "count": 10,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o vessalio trantis omos dos dentamos baisermens entemotos estemorou quergi estitia de paisei pardes , eu mas emos paiseu e"
+        },
+        {
+          "prompt": "o ",
+          "text": "o nofermantinia destuas destumentado exissorados ausepalhende do ferguntes dos estareu- a luallamenuns cum des alajas na p"
+        }
+      ]
+    },
+    {
+      "word": "na",
+      "count": 10,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o sua marentou taria teritos faz na emam dequens peusam querinhóram as gíndo baisentares dows sirgam, os contramos perdes "
+        },
+        {
+          "prompt": "o ",
+          "text": "o nofermantinia destuas destumentado exissorados ausepalhende do ferguntes dos estareu- a luallamenuns cum des alajas na p"
+        }
+      ]
+    },
+    {
+      "word": "tem",
+      "count": 10,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o umos 5 au psonha dantimença outra intinha elo vilia aos os tou ergues vemos des esti não tem estavarai a vilaralas procl"
+        },
+        {
+          "prompt": "a ",
+          "text": "a visa rescisa nos prestitendo tem quemindo, altudetos priubias tinhar alguia, coltuas percacio querem tula aixendas, vão "
+        }
+      ]
+    },
+    {
+      "word": "au",
+      "count": 9,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o tentitos encastonores vãoros, estua au destaria indessoana dergunfia agres."
+        },
+        {
+          "prompt": "o ",
+          "text": "o a coblás deus contem as ins comprecem au poriui em vilou entem mardes, auporia pais 15% fei paisenho depos densoneu esto"
+        }
+      ]
+    },
+    {
+      "word": "d",
+      "count": 8,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o exestandemendas dessua da hishem da litas valmens destarandar der palturam belexia prindas destos des um lizem empores d"
+        },
+        {
+          "prompt": "o ",
+          "text": "o tenondo papelís meceles sua eusundo ementemo-la mestumenal camas estajas os estand espergens, havpantas eus flontecica d"
+        }
+      ]
+    },
+    {
+      "word": "ela",
+      "count": 7,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o nãos este pertam deles vulceltecisas enclutares as reselos em outras vemper outtras que faz ela blatigues emé da rofenti"
+        },
+        {
+          "prompt": "a ",
+          "text": "a visogurau por simenrenames expervem forde em 3, anou pastas maiserficamos distas esporanannd jomançantem, ela sermenas d"
+        }
+      ]
+    },
+    {
+      "word": "das",
+      "count": 7,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o a sobre parguntras das disso os preparemas pertando os esticaos seu umaus anai quenturans mantidas anos - cometica."
+        },
+        {
+          "prompt": "o ",
+          "text": "o alibar aunem destereu esticita das brate bemos 2 yer as encabos os pratal comperdos enta empores ser estram é de todagua"
+        }
+      ]
+    },
+    {
+      "word": "sou",
+      "count": 7,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o culam mas (mais fremitos sou as recias enonsinha."
+        },
+        {
+          "prompt": "hoje ",
+          "text": "hoje envilta-, dimara anos, exillano pedado eu sou cai pirgunda (quarios cobregando querá sou os cumes fazerelmas prituratam "
+        }
+      ]
+    },
+    {
+      "word": "deres",
+      "count": 7,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o tertres estaria devem, escas 08.es dedes cartanhos da atras esur terracu ausenta deres, enclandas alabadwa enflias as."
+        },
+        {
+          "prompt": "a ",
+          "text": "a vai umaiontata as local a seu examàs diillomento des tão, joras ex expões deres, fizem algumos espudas resporiamos anou "
+        }
+      ]
+    }
+  ],
+  "real_examples_with_context": [
+    {
+      "word": "de",
+      "count": 38,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o vessalio trantis omos dos dentamos baisermens entemotos estemorou quergi estitia de paisei pardes , eu mas emos paiseu e"
+        },
+        {
+          "prompt": "o ",
+          "text": "o alibar aunem destereu esticita das brate bemos 2 yer as encabos os pratal comperdos enta empores ser estram é de todagua"
+        }
+      ]
+    },
+    {
+      "word": "a",
+      "count": 30,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o a sobre parguntras das disso os preparemas pertando os esticaos seu umaus anai quenturans mantidas anos - cometica."
+        },
+        {
+          "prompt": "o ",
+          "text": "o a coblás deus contem as ins comprecem au poriui em vilou entem mardes, auporia pais 15% fei paisenho depos densoneu esto"
+        }
+      ]
+    },
+    {
+      "word": "não",
+      "count": 18,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o imamplilhamisas pirmas (semas está não seca no jacando doturas nossos pordendo, encola as petententípes as entranas colé"
+        },
+        {
+          "prompt": "o ",
+          "text": "o elemintas os as alementa os jou dimica parcio sua bantiblamentas fordas os demerá não conseguindo deras esticada da port"
+        }
+      ]
+    },
+    {
+      "word": "que",
+      "count": 14,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o nãos este pertam deles vulceltecisas enclutares as reselos em outras vemper outtras que faz ela blatigues emé da rofenti"
+        },
+        {
+          "prompt": "o ",
+          "text": "o 1ª porturtuns que frans."
+        }
+      ]
+    },
+    {
+      "word": "mais",
+      "count": 14,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o cluane amas flertidas suas pades querios, quemi abrauletinda, mais fermos livanda sua atamos angradando sua mol ematiava"
+        },
+        {
+          "prompt": "o ",
+          "text": "o culam mas (mais fremitos sou as recias enonsinha."
+        }
+      ]
+    },
+    {
+      "word": "deus",
+      "count": 14,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o a coblás deus contem as ins comprecem au poriui em vilou entem mardes, auporia pais 15% fei paisenho depos densoneu esto"
+        },
+        {
+          "prompt": "o ",
+          "text": "o livam pensa coitram das umaleturanhos persatiinha des complingiém estram elega esserantes muesas tradas aflandes deus ju"
+        }
+      ]
+    },
+    {
+      "word": "em",
+      "count": 12,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o nãos este pertam deles vulceltecisas enclutares as reselos em outras vemper outtras que faz ela blatigues emé da rofenti"
+        },
+        {
+          "prompt": "o ",
+          "text": "o a coblás deus contem as ins comprecem au poriui em vilou entem mardes, auporia pais 15% fei paisenho depos densoneu esto"
+        }
+      ]
+    },
+    {
+      "word": "seu",
+      "count": 8,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o a sobre parguntras das disso os preparemas pertando os esticaos seu umaus anai quenturans mantidas anos - cometica."
+        },
+        {
+          "prompt": "o ",
+          "text": "o collisa esses estratancra sua consem au sua empertoras emens, pôste feris querá pensando emalia seu querica: não huahas "
+        }
+      ]
+    },
+    {
+      "word": "no",
+      "count": 8,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o imamplilhamisas pirmas (semas está não seca no jacando doturas nossos pordendo, encola as petententípes as entranas colé"
+        },
+        {
+          "prompt": "a ",
+          "text": "a tinatintias insexis.sua sua faz de saliando no vertando ombaranandes perguntem pordendas sélinultibrai \"e passouintos.me"
+        }
+      ]
+    },
+    {
+      "word": "eu",
+      "count": 7,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o vessalio trantis omos dos dentamos baisermens entemotos estemorou quergi estitia de paisei pardes , eu mas emos paiseu e"
+        },
+        {
+          "prompt": "hoje ",
+          "text": "hoje unasfortados dos des viziss meus viras contre umas tur minha 5 buagau des fez eubeis eu exindão estbendes esportura obow"
+        }
+      ]
+    },
+    {
+      "word": "mas",
+      "count": 7,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o vessalio trantis omos dos dentamos baisermens entemotos estemorou quergi estitia de paisei pardes , eu mas emos paiseu e"
+        },
+        {
+          "prompt": "o ",
+          "text": "o culam mas (mais fremitos sou as recias enonsinha."
+        }
+      ]
+    },
+    {
+      "word": "nos",
+      "count": 7,
+      "contexts": [
+        {
+          "prompt": "a ",
+          "text": "a visa rescisa nos prestitendo tem quemindo, altudetos priubias tinhar alguia, coltuas percacio querem tula aixendas, vão "
+        },
+        {
+          "prompt": "hoje ",
+          "text": "hoje consellomas enteges as ias infrufezeria a 30 - liguentia des imos plalentas nos des pistonan elgundou des ccraros intaxe"
+        }
+      ]
+    },
+    {
+      "word": "o",
+      "count": 6,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o o lizeras as vis) ser antico esteres."
+        },
+        {
+          "prompt": "a ",
+          "text": "a o tão teria atemos os destão está imentas um peda ouxs pregirentes (sua contilicatam, queirartumanandas comas, os intemo"
+        }
+      ]
+    },
+    {
+      "word": "e",
+      "count": 5,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o vessalio trantis omos dos dentamos baisermens entemotos estemorou quergi estitia de paisei pardes , eu mas emos paiseu e"
+        },
+        {
+          "prompt": "a ",
+          "text": "a tinatintias insexis.sua sua faz de saliando no vertando ombaranandes perguntem pordendas sélinultibrai \"e passouintos.me"
+        }
+      ]
+    },
+    {
+      "word": "bem",
+      "count": 5,
+      "contexts": [
+        {
+          "prompt": "a ",
+          "text": "a todar estiticaços ou passos hevem deus bem entes, tembra destem de igicou embalhas fortão lintando parturas eles numpare"
+        },
+        {
+          "prompt": "a ",
+          "text": "a prittina nimandemos ex fazes bem quenes destou as pade es nuntia ouqueci funcitia des prititos pabalhumentantres des fle"
+        }
+      ]
+    },
+    {
+      "word": "ser",
+      "count": 4,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o o lizeras as vis) ser antico esteres."
+        },
+        {
+          "prompt": "o ",
+          "text": "o alibar aunem destereu esticita das brate bemos 2 yer as encabos os pratal comperdos enta empores ser estram é de todagua"
+        }
+      ]
+    },
+    {
+      "word": "ou",
+      "count": 4,
+      "contexts": [
+        {
+          "prompt": "a ",
+          "text": "a todar estiticaços ou passos hevem deus bem entes, tembra destem de igicou embalhas fortão lintando parturas eles numpare"
+        },
+        {
+          "prompt": "a ",
+          "text": "a tamaram vical ferdes compremorau da hegencios, ou perver encreria persando não sua abem eles dem deres des 3) sentam inc"
+        }
+      ]
+    },
+    {
+      "word": "este",
+      "count": 3,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o nãos este pertam deles vulceltecisas enclutares as reselos em outras vemper outtras que faz ela blatigues emé da rofenti"
+        },
+        {
+          "prompt": "hoje ",
+          "text": "hoje bla antia quamos abrando prissunes os querá 65-indo ausenta as tertiva este disserram arra perga de pistio, tem pebans d"
+        }
+      ]
+    },
+    {
+      "word": "um",
+      "count": 3,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o exestandemendas dessua da hishem da litas valmens destarandar der palturam belexia prindas destos des um lizem empores d"
+        },
+        {
+          "prompt": "a ",
+          "text": "a o tão teria atemos os destão está imentas um peda ouxs pregirentes (sua contilicatam, queirartumanandas comas, os intemo"
+        }
+      ]
+    },
+    {
+      "word": "são",
+      "count": 3,
+      "contexts": [
+        {
+          "prompt": "o ",
+          "text": "o tridas (são benia pertunsp."
+        },
+        {
+          "prompt": "a ",
+          "text": "a passitia as untinas ninkes mais havas des são queria palguna."
+        }
+      ]
+    }
+  ],
+  "lexicon_blogset_correction": {
+    "blogset_vocab": {
+      "source": "blogsetbr-10x.csv (dados de treino do checkpoint), coluna content",
+      "distinct_tokens": 292984,
+      "n_freq_ge2": 109051,
+      "n_freq_ge5": 55189
+    },
+    "lexicon_gap": {
+      "silabas_pt_n": 155323,
+      "blogset_ge5_n": 55189,
+      "union_n": 192398,
+      "blogset_ge5_not_in_silabas_pt": 37075,
+      "examples_missing_from_silabas_pt": [
+        "as",
+        "os",
+        "da",
+        "das",
+        "dos",
+        "na",
+        "nas",
+        "sua",
+        "suas",
+        "seus",
+        "ela",
+        "aos",
+        "está",
+        "estão",
+        "tem",
+        "têm",
+        "queria",
+        "quero",
+        "uns",
+        "umas"
+      ],
+      "note": "O silabas-pt não contém muitas palavras comuns: plurais/femininos (as/os/das/sua), formas verbais (está/tem/queria) e contrações (da/na/aos). A taxa lexical medida só contra ele subestima o português real."
+    },
+    "lexical_rate_corrected": {
+      "silabas_pt_only": 0.1313,
+      "blogset_ge5_only": 0.3878,
+      "blogset_ge2_only": 0.4142,
+      "union_silabas_blogset_ge5": 0.3992,
+      "tokens_real_union": 982,
+      "tokens_invented_union": 1478
+    },
+    "lexical_rate_by_prompt_union": {
+      "a ": {
+        "n": 530,
+        "real": 220,
+        "inv": 310,
+        "lex_rate": 0.4151
+      },
+      "eu ": {
+        "n": 519,
+        "real": 210,
+        "inv": 309,
+        "lex_rate": 0.4046
+      },
+      "hoje ": {
+        "n": 462,
+        "real": 182,
+        "inv": 280,
+        "lex_rate": 0.3939
+      },
+      "o ": {
+        "n": 500,
+        "real": 194,
+        "inv": 306,
+        "lex_rate": 0.388
+      },
+      "o computador ": {
+        "n": 449,
+        "real": 176,
+        "inv": 273,
+        "lex_rate": 0.392
+      }
+    },
+    "lexical_rate_by_length_union": {
+      "1": {
+        "n": 77,
+        "real": 77,
+        "inv": 0,
+        "lex_rate": 1.0
+      },
+      "2": {
+        "n": 256,
+        "real": 256,
+        "inv": 0,
+        "lex_rate": 1.0
+      },
+      "3": {
+        "n": 327,
+        "real": 305,
+        "inv": 22,
+        "lex_rate": 0.9327
+      },
+      "4": {
+        "n": 249,
+        "real": 151,
+        "inv": 98,
+        "lex_rate": 0.6064
+      },
+      "5": {
+        "n": 327,
+        "real": 117,
+        "inv": 210,
+        "lex_rate": 0.3578
+      },
+      "6": {
+        "n": 318,
+        "real": 52,
+        "inv": 266,
+        "lex_rate": 0.1635
+      },
+      "7": {
+        "n": 274,
+        "real": 8,
+        "inv": 266,
+        "lex_rate": 0.0292
+      },
+      "8": {
+        "n": 240,
+        "real": 12,
+        "inv": 228,
+        "lex_rate": 0.05
+      },
+      "9": {
+        "n": 141,
+        "real": 2,
+        "inv": 139,
+        "lex_rate": 0.0142
+      },
+      "10": {
+        "n": 95,
+        "real": 1,
+        "inv": 94,
+        "lex_rate": 0.0105
+      },
+      "11": {
+        "n": 70,
+        "real": 1,
+        "inv": 69,
+        "lex_rate": 0.0143
+      },
+      "12": {
+        "n": 41,
+        "real": 0,
+        "inv": 41,
+        "lex_rate": 0.0
+      },
+      "13": {
+        "n": 20,
+        "real": 0,
+        "inv": 20,
+        "lex_rate": 0.0
+      },
+      "14": {
+        "n": 10,
+        "real": 0,
+        "inv": 10,
+        "lex_rate": 0.0
+      },
+      "15": {
+        "n": 9,
+        "real": 0,
+        "inv": 9,
+        "lex_rate": 0.0
+      },
+      "16": {
+        "n": 2,
+        "real": 0,
+        "inv": 2,
+        "lex_rate": 0.0
+      },
+      "17": {
+        "n": 2,
+        "real": 0,
+        "inv": 2,
+        "lex_rate": 0.0
+      },
+      "18": {
+        "n": 1,
+        "real": 0,
+        "inv": 1,
+        "lex_rate": 0.0
+      },
+      "22": {
+        "n": 1,
+        "real": 0,
+        "inv": 1,
+        "lex_rate": 0.0
+      }
+    },
+    "invented_per_silabas_pt_recovered_by_blogset": {
+      "tokens": 2137,
+      "tokens_in_blogset_ge5": 659,
+      "pct_tokens": 0.3084,
+      "unique": 1622,
+      "unique_in_blogset_ge5": 217,
+      "pct_unique": 0.1338
+    },
+    "levenshtein_vs_union": {
+      "n": 250,
+      "dist_counts": {
+        "0": 44,
+        "1": 113,
+        "2": 56,
+        "3": 19,
+        "4": 11,
+        "5": 5,
+        "6": 2
+      },
+      "dist_pct": {
+        "0": 0.176,
+        "1": 0.452,
+        "2": 0.224,
+        "3": 0.076,
+        "4": 0.044,
+        "5": 0.02,
+        "6": 0.008
+      },
+      "n_already_in_union_dist0": 44,
+      "still_outside_union": {
+        "n": 206,
+        "dist_counts": {
+          "1": 113,
+          "2": 56,
+          "3": 19,
+          "4": 11,
+          "5": 5,
+          "6": 2
+        },
+        "dist_pct": {
+          "1": 0.5485,
+          "2": 0.2718,
+          "3": 0.0922,
+          "4": 0.0534,
+          "5": 0.0243,
+          "6": 0.0097
+        }
+      },
+      "details": {
+        "abgreinsenta": {
+          "dist": 4,
+          "nearest": "apresenta"
+        },
+        "ablabiannstana": {
+          "dist": 6,
+          "nearest": "alabandina"
+        },
+        "acaltá": {
+          "dist": 1,
+          "nearest": "acalmá"
+        },
+        "acuardantinas": {
+          "dist": 4,
+          "nearest": "aguardentia"
+        },
+        "afnças": {
+          "dist": 2,
+          "nearest": "alças"
+        },
+        "aguinandes": {
+          "dist": 3,
+          "nearest": "aguinaldo"
+        },
+        "aixo": {
+          "dist": 1,
+          "nearest": "afixo"
+        },
+        "alabadwa": {
+          "dist": 2,
+          "nearest": "acabada"
+        },
+        "alardas": {
+          "dist": 2,
+          "nearest": "abarcas"
+        },
+        "alas": {
+          "dist": 0,
+          "nearest": "alas"
+        },
+        "alasa": {
+          "dist": 1,
+          "nearest": "alaga"
+        },
+        "alcites": {
+          "dist": 1,
+          "nearest": "alcides"
+        },
+        "ales": {
+          "dist": 1,
+          "nearest": "aces"
+        },
+        "algume": {
+          "dist": 1,
+          "nearest": "albume"
+        },
+        "algumes": {
+          "dist": 1,
+          "nearest": "algumas"
+        },
+        "algumos": {
+          "dist": 1,
+          "nearest": "algumas"
+        },
+        "algunda": {
+          "dist": 1,
+          "nearest": "alguna"
+        },
+        "algundia": {
+          "dist": 2,
+          "nearest": "alguna"
+        },
+        "algunudras": {
+          "dist": 3,
+          "nearest": "algunas"
+        },
+        "aliga": {
+          "dist": 1,
+          "nearest": "alaga"
+        },
+        "alizando": {
+          "dist": 1,
+          "nearest": "aliando"
+        },
+        "amos": {
+          "dist": 0,
+          "nearest": "amos"
+        },
+        "antemelizet": {
+          "dist": 4,
+          "nearest": "antedizer"
+        },
+        "antittaires": {
+          "dist": 4,
+          "nearest": "antares"
+        },
+        "aos": {
+          "dist": 0,
+          "nearest": "aos"
+        },
+        "arra": {
+          "dist": 1,
+          "nearest": "abra"
+        },
+        "as": {
+          "dist": 0,
+          "nearest": "as"
+        },
+        "ausepalhende": {
+          "dist": 5,
+          "nearest": "absemelhante"
+        },
+        "baces": {
+          "dist": 1,
+          "nearest": "aces"
+        },
+        "belhou": {
+          "dist": 1,
+          "nearest": "belho"
+        },
+        "bensta": {
+          "dist": 1,
+          "nearest": "benta"
+        },
+        "brabrados": {
+          "dist": 2,
+          "nearest": "babados"
+        },
+        "bregia": {
+          "dist": 1,
+          "nearest": "brega"
+        },
+        "canas": {
+          "dist": 1,
+          "nearest": "camas"
+        },
+        "candes": {
+          "dist": 1,
+          "nearest": "andes"
+        },
+        "canti": {
+          "dist": 1,
+          "nearest": "anti"
+        },
+        "centas": {
+          "dist": 1,
+          "nearest": "celtas"
+        },
+        "coitram": {
+          "dist": 2,
+          "nearest": "cairam"
+        },
+        "coltimos": {
+          "dist": 2,
+          "nearest": "coletivos"
+        },
+        "complegam": {
+          "dist": 1,
+          "nearest": "completam"
+        },
+        "confor": {
+          "dist": 1,
+          "nearest": "condor"
+        },
+        "corsen": {
+          "dist": 2,
+          "nearest": "carmen"
+        },
+        "dareclio": {
+          "dist": 3,
+          "nearest": "aprecio"
+        },
+        "dealgam": {
+          "dist": 2,
+          "nearest": "dalgum"
+        },
+        "deixamentando": {
+          "dist": 4,
+          "nearest": "alimentando"
+        },
+        "delandes": {
+          "dist": 2,
+          "nearest": "delações"
+        },
+        "delas": {
+          "dist": 0,
+          "nearest": "delas"
+        },
+        "deles": {
+          "dist": 0,
+          "nearest": "deles"
+        },
+        "dem": {
+          "dist": 0,
+          "nearest": "dem"
+        },
+        "den": {
+          "dist": 0,
+          "nearest": "den"
+        },
+        "densos": {
+          "dist": 1,
+          "nearest": "densas"
+        },
+        "depoulia": {
+          "dist": 3,
+          "nearest": "debulha"
+        },
+        "deres": {
+          "dist": 0,
+          "nearest": "deres"
+        },
+        "derevidas": {
+          "dist": 2,
+          "nearest": "derivadas"
+        },
+        "deria": {
+          "dist": 1,
+          "nearest": "daria"
+        },
+        "derou": {
+          "dist": 1,
+          "nearest": "durou"
+        },
+        "destarandar": {
+          "dist": 2,
+          "nearest": "desaranhar"
+        },
+        "destarda": {
+          "dist": 1,
+          "nearest": "descarda"
+        },
+        "destou": {
+          "dist": 1,
+          "nearest": "deitou"
+        },
+        "destão": {
+          "dist": 1,
+          "nearest": "cestão"
+        },
+        "deu": {
+          "dist": 0,
+          "nearest": "deu"
+        },
+        "dimara": {
+          "dist": 1,
+          "nearest": "dâmara"
+        },
+        "dinnicam": {
+          "dist": 2,
+          "nearest": "indicam"
+        },
+        "dissa": {
+          "dist": 1,
+          "nearest": "bissa"
+        },
+        "disseu": {
+          "dist": 1,
+          "nearest": "disse"
+        },
+        "distou": {
+          "dist": 1,
+          "nearest": "disto"
+        },
+        "diver": {
+          "dist": 1,
+          "nearest": "dever"
+        },
+        "doqueles": {
+          "dist": 1,
+          "nearest": "daqueles"
+        },
+        "dou": {
+          "dist": 0,
+          "nearest": "dou"
+        },
+        "dows": {
+          "dist": 1,
+          "nearest": "docs"
+        },
+        "duatilorau": {
+          "dist": 4,
+          "nearest": "cuailou"
+        },
+        "efertano": {
+          "dist": 2,
+          "nearest": "edetano"
+        },
+        "eland": {
+          "dist": 1,
+          "nearest": "elano"
+        },
+        "elloname": {
+          "dist": 3,
+          "nearest": "alganame"
+        },
+        "embarando": {
+          "dist": 1,
+          "nearest": "embalando"
+        },
+        "emens": {
+          "dist": 1,
+          "nearest": "demens"
+        },
+        "ementes": {
+          "dist": 1,
+          "nearest": "mentes"
+        },
+        "emicio": {
+          "dist": 1,
+          "nearest": "emilio"
+        },
+        "emprondo": {
+          "dist": 1,
+          "nearest": "emproado"
+        },
+        "en": {
+          "dist": 0,
+          "nearest": "en"
+        },
+        "enans": {
+          "dist": 1,
+          "nearest": "evans"
+        },
+        "enclandas": {
+          "dist": 2,
+          "nearest": "encanas"
+        },
+        "ensartargo": {
+          "dist": 2,
+          "nearest": "ensartar"
+        },
+        "entegem": {
+          "dist": 2,
+          "nearest": "elegem"
+        },
+        "entra": {
+          "dist": 0,
+          "nearest": "entra"
+        },
+        "entradas": {
+          "dist": 0,
+          "nearest": "entradas"
+        },
+        "entretritu": {
+          "dist": 3,
+          "nearest": "enterite"
+        },
+        "envilas": {
+          "dist": 2,
+          "nearest": "ensilar"
+        },
+        "esp": {
+          "dist": 0,
+          "nearest": "esp"
+        },
+        "esporanannd": {
+          "dist": 4,
+          "nearest": "esporada"
+        },
+        "esposta": {
+          "dist": 1,
+          "nearest": "emposta"
+        },
+        "essos": {
+          "dist": 1,
+          "nearest": "esos"
+        },
+        "estalmos": {
+          "dist": 1,
+          "nearest": "estalos"
+        },
+        "estam": {
+          "dist": 0,
+          "nearest": "estam"
+        },
+        "estavando": {
+          "dist": 1,
+          "nearest": "estalando"
+        },
+        "estaver": {
+          "dist": 1,
+          "nearest": "estiver"
+        },
+        "estor": {
+          "dist": 1,
+          "nearest": "estar"
+        },
+        "estoru": {
+          "dist": 1,
+          "nearest": "estore"
+        },
+        "estos": {
+          "dist": 0,
+          "nearest": "estos"
+        },
+        "estpicau": {
+          "dist": 2,
+          "nearest": "estica"
+        },
+        "estram": {
+          "dist": 1,
+          "nearest": "entram"
+        },
+        "etandas": {
+          "dist": 2,
+          "nearest": "andas"
+        },
+        "eutic": {
+          "dist": 2,
+          "nearest": "butiá"
+        },
+        "expestes": {
+          "dist": 2,
+          "nearest": "existes"
+        },
+        "facia": {
+          "dist": 1,
+          "nearest": "afacia"
+        },
+        "fat": {
+          "dist": 0,
+          "nearest": "fat"
+        },
+        "fazerelmas": {
+          "dist": 3,
+          "nearest": "fazerem"
+        },
+        "ferguntes": {
+          "dist": 1,
+          "nearest": "perguntes"
+        },
+        "fertem": {
+          "dist": 1,
+          "nearest": "fartem"
+        },
+        "firem": {
+          "dist": 1,
+          "nearest": "ferem"
+        },
+        "flontecica": {
+          "dist": 3,
+          "nearest": "acontecia"
+        },
+        "fordos": {
+          "dist": 1,
+          "nearest": "fardos"
+        },
+        "fosta": {
+          "dist": 1,
+          "nearest": "bosta"
+        },
+        "frans": {
+          "dist": 1,
+          "nearest": "fans"
+        },
+        "fui": {
+          "dist": 0,
+          "nearest": "fui"
+        },
+        "gantanho": {
+          "dist": 1,
+          "nearest": "antanho"
+        },
+        "havas": {
+          "dist": 1,
+          "nearest": "favas"
+        },
+        "havpantas": {
+          "dist": 3,
+          "nearest": "campanhas"
+        },
+        "imas": {
+          "dist": 1,
+          "nearest": "amas"
+        },
+        "imentas": {
+          "dist": 1,
+          "nearest": "imensas"
+        },
+        "imos": {
+          "dist": 1,
+          "nearest": "amos"
+        },
+        "infrufezeria": {
+          "dist": 4,
+          "nearest": "infrutífera"
+        },
+        "inokei": {
+          "dist": 2,
+          "nearest": "anotei"
+        },
+        "insão": {
+          "dist": 1,
+          "nearest": "intão"
+        },
+        "intaxe": {
+          "dist": 1,
+          "nearest": "sintaxe"
+        },
+        "jacando": {
+          "dist": 2,
+          "nearest": "acanho"
+        },
+        "jando": {
+          "dist": 1,
+          "nearest": "ando"
+        },
+        "julinha": {
+          "dist": 0,
+          "nearest": "julinha"
+        },
+        "jupendo": {
+          "dist": 2,
+          "nearest": "dependo"
+        },
+        "lias": {
+          "dist": 1,
+          "nearest": "alias"
+        },
+        "lintando": {
+          "dist": 1,
+          "nearest": "listando"
+        },
+        "livanda": {
+          "dist": 1,
+          "nearest": "lavanda"
+        },
+        "loga": {
+          "dist": 1,
+          "nearest": "boga"
+        },
+        "luallamenuns": {
+          "dist": 5,
+          "nearest": "julgamentos"
+        },
+        "ma": {
+          "dist": 0,
+          "nearest": "ma"
+        },
+        "maisenta": {
+          "dist": 1,
+          "nearest": "maisena"
+        },
+        "maiserficamos": {
+          "dist": 5,
+          "nearest": "americanos"
+        },
+        "memal": {
+          "dist": 1,
+          "nearest": "hemal"
+        },
+        "menucciia": {
+          "dist": 3,
+          "nearest": "denuncia"
+        },
+        "meunas": {
+          "dist": 2,
+          "nearest": "alunas"
+        },
+        "mostandis": {
+          "dist": 3,
+          "nearest": "gostando"
+        },
+        "mostrau": {
+          "dist": 1,
+          "nearest": "mostra"
+        },
+        "muitos": {
+          "dist": 0,
+          "nearest": "muitos"
+        },
+        "na": {
+          "dist": 0,
+          "nearest": "na"
+        },
+        "nampreticam": {
+          "dist": 4,
+          "nearest": "amplificam"
+        },
+        "nonfinha": {
+          "dist": 1,
+          "nearest": "noninha"
+        },
+        "nossa": {
+          "dist": 0,
+          "nearest": "nossa"
+        },
+        "nossos": {
+          "dist": 0,
+          "nearest": "nossos"
+        },
+        "numas": {
+          "dist": 0,
+          "nearest": "numas"
+        },
+        "numpara": {
+          "dist": 2,
+          "nearest": "ampara"
+        },
+        "nunta": {
+          "dist": 1,
+          "nearest": "junta"
+        },
+        "nãos": {
+          "dist": 0,
+          "nearest": "nãos"
+        },
+        "nóstinan": {
+          "dist": 3,
+          "nearest": "castina"
+        },
+        "oblambrando": {
+          "dist": 3,
+          "nearest": "alambrado"
+        },
+        "oder": {
+          "dist": 1,
+          "nearest": "der"
+        },
+        "oli": {
+          "dist": 1,
+          "nearest": "ali"
+        },
+        "omos": {
+          "dist": 1,
+          "nearest": "amos"
+        },
+        "os": {
+          "dist": 0,
+          "nearest": "os"
+        },
+        "ouqueci": {
+          "dist": 2,
+          "nearest": "esqueci"
+        },
+        "outry": {
+          "dist": 1,
+          "nearest": "outra"
+        },
+        "paberos": {
+          "dist": 2,
+          "nearest": "abertos"
+        },
+        "pairent": {
+          "dist": 1,
+          "nearest": "parent"
+        },
+        "paisen": {
+          "dist": 1,
+          "nearest": "paises"
+        },
+        "palquires": {
+          "dist": 2,
+          "nearest": "alqueires"
+        },
+        "pascoltimos": {
+          "dist": 4,
+          "nearest": "acolhidos"
+        },
+        "passitia": {
+          "dist": 2,
+          "nearest": "assistia"
+        },
+        "passofdes": {
+          "dist": 3,
+          "nearest": "passa-dez"
+        },
+        "passouintos": {
+          "dist": 3,
+          "nearest": "assuntos"
+        },
+        "pauros": {
+          "dist": 1,
+          "nearest": "patros"
+        },
+        "pegendo": {
+          "dist": 1,
+          "nearest": "pegando"
+        },
+        "peiran": {
+          "dist": 1,
+          "nearest": "peran"
+        },
+        "pemes": {
+          "dist": 1,
+          "nearest": "memes"
+        },
+        "pensa": {
+          "dist": 0,
+          "nearest": "pensa"
+        },
+        "pentuam": {
+          "dist": 2,
+          "nearest": "acentuam"
+        },
+        "percacio": {
+          "dist": 1,
+          "nearest": "percócio"
+        },
+        "perga": {
+          "dist": 1,
+          "nearest": "erga"
+        },
+        "persando": {
+          "dist": 1,
+          "nearest": "pensando"
+        },
+        "perípração": {
+          "dist": 2,
+          "nearest": "peragração"
+        },
+        "pessans": {
+          "dist": 2,
+          "nearest": "bessana"
+        },
+        "pindes": {
+          "dist": 2,
+          "nearest": "andes"
+        },
+        "pirmas": {
+          "dist": 1,
+          "nearest": "firmas"
+        },
+        "pistio": {
+          "dist": 1,
+          "nearest": "pastio"
+        },
+        "pordei": {
+          "dist": 1,
+          "nearest": "porei"
+        },
+        "portamencer": {
+          "dist": 3,
+          "nearest": "fortalecer"
+        },
+        "portem": {
+          "dist": 1,
+          "nearest": "mortem"
+        },
+        "portura": {
+          "dist": 1,
+          "nearest": "portuga"
+        },
+        "portões": {
+          "dist": 0,
+          "nearest": "portões"
+        },
+        "pregentas": {
+          "dist": 2,
+          "nearest": "pregunta"
+        },
+        "prexalentras": {
+          "dist": 4,
+          "nearest": "palestras"
+        },
+        "prittina": {
+          "dist": 2,
+          "nearest": "cristina"
+        },
+        "pro": {
+          "dist": 0,
+          "nearest": "pro"
+        },
+        "procl": {
+          "dist": 1,
+          "nearest": "proco"
+        },
+        "prou": {
+          "dist": 1,
+          "nearest": "grou"
+        },
+        "queinão": {
+          "dist": 1,
+          "nearest": "queimão"
+        },
+        "quemi": {
+          "dist": 1,
+          "nearest": "quem"
+        },
+        "quentares": {
+          "dist": 2,
+          "nearest": "quentar"
+        },
+        "quenturans": {
+          "dist": 2,
+          "nearest": "quentura"
+        },
+        "querandes": {
+          "dist": 3,
+          "nearest": "duendes"
+        },
+        "querica": {
+          "dist": 1,
+          "nearest": "queria"
+        },
+        "querturam": {
+          "dist": 2,
+          "nearest": "quentura"
+        },
+        "recandeus": {
+          "dist": 3,
+          "nearest": "recadear"
+        },
+        "recias": {
+          "dist": 2,
+          "nearest": "areias"
+        },
+        "recilia": {
+          "dist": 1,
+          "nearest": "cecilia"
+        },
+        "relementes": {
+          "dist": 2,
+          "nearest": "elementos"
+        },
+        "rerálicendes": {
+          "dist": 5,
+          "nearest": "beneficentes"
+        },
+        "reuperdeneroca": {
+          "dist": 6,
+          "nearest": "repreensora"
+        },
+        "rferoas": {
+          "dist": 2,
+          "nearest": "feras"
+        },
+        "rilhe": {
+          "dist": 1,
+          "nearest": "brilhe"
+        },
+        "saberia": {
+          "dist": 0,
+          "nearest": "saberia"
+        },
+        "sabram": {
+          "dist": 1,
+          "nearest": "abram"
+        },
+        "scisent": {
+          "dist": 2,
+          "nearest": "silent"
+        },
+        "semas": {
+          "dist": 1,
+          "nearest": "gemas"
+        },
+        "sentakum": {
+          "dist": 2,
+          "nearest": "entaum"
+        },
+        "sentam": {
+          "dist": 0,
+          "nearest": "sentam"
+        },
+        "sentica": {
+          "dist": 1,
+          "nearest": "entica"
+        },
+        "sentidas": {
+          "dist": 0,
+          "nearest": "sentidas"
+        },
+        "simora": {
+          "dist": 1,
+          "nearest": "simira"
+        },
+        "sou": {
+          "dist": 0,
+          "nearest": "sou"
+        },
+        "suai": {
+          "dist": 1,
+          "nearest": "guai"
+        },
+        "tam": {
+          "dist": 0,
+          "nearest": "tam"
+        },
+        "tamaram": {
+          "dist": 1,
+          "nearest": "amaram"
+        },
+        "tansos": {
+          "dist": 1,
+          "nearest": "gansos"
+        },
+        "taria": {
+          "dist": 1,
+          "nearest": "aria"
+        },
+        "temindes": {
+          "dist": 2,
+          "nearest": "temidas"
+        },
+        "temindo": {
+          "dist": 1,
+          "nearest": "temendo"
+        },
+        "tertres": {
+          "dist": 2,
+          "nearest": "entres"
+        },
+        "tingístana": {
+          "dist": 3,
+          "nearest": "tingitano"
+        },
+        "tiras": {
+          "dist": 0,
+          "nearest": "tiras"
+        },
+        "todfas": {
+          "dist": 1,
+          "nearest": "todas"
+        },
+        "tos": {
+          "dist": 0,
+          "nearest": "tos"
+        },
+        "traas": {
+          "dist": 1,
+          "nearest": "tramas"
+        },
+        "trantis": {
+          "dist": 2,
+          "nearest": "arantes"
+        },
+        "turgon": {
+          "dist": 2,
+          "nearest": "burdon"
+        },
+        "turguntes": {
+          "dist": 2,
+          "nearest": "perguntes"
+        },
+        "umainos": {
+          "dist": 2,
+          "nearest": "humanos"
+        },
+        "umaleturanhos": {
+          "dist": 5,
+          "nearest": "martaranho"
+        },
+        "umaloneu": {
+          "dist": 2,
+          "nearest": "malone"
+        },
+        "unos": {
+          "dist": 0,
+          "nearest": "unos"
+        },
+        "upeles": {
+          "dist": 1,
+          "nearest": "peles"
+        },
+        "vectar": {
+          "dist": 1,
+          "nearest": "vector"
+        },
+        "velas": {
+          "dist": 0,
+          "nearest": "velas"
+        },
+        "vem": {
+          "dist": 0,
+          "nearest": "vem"
+        },
+        "veverias": {
+          "dist": 2,
+          "nearest": "deveras"
+        },
+        "vias": {
+          "dist": 0,
+          "nearest": "vias"
+        },
+        "vilmeas": {
+          "dist": 2,
+          "nearest": "filmes"
+        },
+        "vintra": {
+          "dist": 1,
+          "nearest": "cintra"
+        },
+        "virou": {
+          "dist": 0,
+          "nearest": "virou"
+        },
+        "viziss": {
+          "dist": 2,
+          "nearest": "vazias"
+        },
+        "votos": {
+          "dist": 0,
+          "nearest": "votos"
+        },
+        "westives": {
+          "dist": 2,
+          "nearest": "esteves"
+        }
+      }
+    }
+  }
+}
