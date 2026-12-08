@@ -38,6 +38,7 @@ from kinera.data import (
 from kinera.text_data import (
     build_text_sequences,
     clean_text,
+    is_portuguese,
     split_sentences,
     split_texts,
     text_vocab,
@@ -372,6 +373,36 @@ def test_running_text_cleaning_and_sequences():
     assert seqs2[0]["y_syl"][5] == s2i[UNK_SYL]
 
 
+def test_text_filter_keeps_portuguese_drops_foreign(tmp_path):
+    """Filtro de língua (texto corrido): posts estrangeiros ficam
+    de fora do BlogSet; posts portugueses (mesmo com uma palavra
+    estrangeira citada, ou com "1º") ficam."""
+    import csv
+
+    assert is_portuguese("o computador está na casa, hoje é um dia bom!")
+    assert is_portuguese("1º lugar no campeonato, parabéns!")
+    assert is_portuguese("a 2ª edição do livro saiu em março")
+    # Uma palavra estrangeira citada não deita o post fora.
+    assert is_portuguese("o show foi amazing, adorei!")
+    assert not is_portuguese("你好世界这是一个测试句子今天天气很好")
+    assert not is_portuguese("日本語のテキストですこれはテストです")
+    assert not is_portuguese("Привет, как дела сегодня? всё хорошо")
+    assert not is_portuguese("مرحبا كيف حالك اليوم أنا بخير")
+    assert not is_portuguese("Γεια σου, τι κάνεις σήμερα;")
+    csv_path = tmp_path / "blogset.csv"
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["content"])
+        writer.writerow(["o computador está na casa hoje, é um dia bom!"])
+        writer.writerow(["你好世界这是一个测试句子今天天气很好"])
+        writer.writerow(["Привет, как дела сегодня? всё хорошо"])
+    from kinera.text_data import load_blogset
+
+    posts = load_blogset(csv_path)
+    assert len(posts) == 1
+    assert "computador" in posts[0]
+
+
 def test_rnn_syl_weight_zeroes_syllable_grad():
     """Ponto 4: peso 0.0 da sílaba zera o gradiente do head de sílaba
     (a loss de sílaba deixa de influenciar o treino); train_model
@@ -519,6 +550,108 @@ def test_adam_state_exact_resume(tmp_path):
     bad["m"] = bad["m"][:-1]
     with pytest.raises(ValueError):
         nn.Adam(model_c.params(), lr=0.02).load_state_dict(bad)
+
+
+def test_mid_epoch_checkpoint_exact_resume(tmp_path):
+    """Checkpoint a meio da época: um treino partido a meio de uma
+    época (pesos + Adam + RNG + ordem de lotes + lotes feitos) tem
+    de dar exatamente o mesmo que o treino contínuo — pesos e
+    métricas de treino/val da época. Simula-se a morte do processo
+    (SIGTERM) com uma exceção dentro do on_batch, depois de guardar
+    o checkpoint a meio da época."""
+    import json
+
+    from kinera import nn
+    from kinera.rnn import (
+        RNNModel,
+        build_rnn_sequences,
+        evaluate as rnn_evaluate,
+    )
+    from kinera.rnn import load_checkpoint as rnn_load_checkpoint
+    from kinera.rnn import save_checkpoint as rnn_save_checkpoint
+    from kinera.rnn import train_model as rnn_train_model
+
+    words = list(FALLBACK_WORDS[:20])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=200)
+    seqs = build_rnn_sequences(words, c2i, s2i)
+    train, val = seqs[:15], seqs[15:]
+
+    def _fresh():
+        model = RNNModel(len(cv), len(sv), d=8, hidden=12, seed=SEED)
+        return model, nn.Adam(model.params(), lr=0.02), \
+            np.random.default_rng(SEED)
+
+    # Contínuo: 2 épocas de uma vez (15 seqs, batch 8 -> 2 lotes/época).
+    model_a, opt_a, rng_a = _fresh()
+    hist_a = rnn_train_model(model_a, train, val, epochs=2, batch_size=8,
+                             lr=0.02, seed=SEED, verbose=False,
+                             optimizer=opt_a, rng=rng_a)
+    va = rnn_evaluate(model_a, val)
+
+    # Partido: 1 época, depois a 2ª época morre a meio (após o lote 1).
+    model_b, opt_b, rng_b = _fresh()
+    hist_b = rnn_train_model(model_b, train, val, epochs=1, batch_size=8,
+                             lr=0.02, seed=SEED, verbose=False,
+                             optimizer=opt_b, rng=rng_b)
+    mid_path = tmp_path / "rnn-mid.json"
+
+    def _on_batch(epoch_index, batches_done, total_batches, order,
+                  totals, n_batches):
+        assert total_batches == 2
+        if epoch_index == 1 and batches_done == 1:
+            rnn_save_checkpoint(
+                model_b, cv, sv, mid_path,
+                training_state={
+                    "epochs_done": epoch_index, "history": hist_b,
+                    "mid_epoch": {
+                        "epoch_index": epoch_index,
+                        "batches_done": batches_done,
+                        "total_batches": total_batches,
+                        "order": [int(i) for i in order],
+                        "train_totals": {k: float(v)
+                                         for k, v in totals.items()},
+                        "train_n_batches": n_batches,
+                    },
+                },
+                optimizer_state=opt_b.state_dict(),
+                rng_state=nn.rng_state_dict(rng_b))
+            raise RuntimeError("morte simulada a meio da época")
+
+    with pytest.raises(RuntimeError, match="morte simulada"):
+        rnn_train_model(model_b, train, val, epochs=1, batch_size=8,
+                        lr=0.02, seed=SEED, verbose=False,
+                        optimizer=opt_b, rng=rng_b, start_epoch=1,
+                        on_batch=_on_batch)
+    saved = json.loads(mid_path.read_text(encoding="utf-8"))
+    assert saved["training_state"]["epochs_done"] == 1
+    mid = saved["training_state"]["mid_epoch"]
+    assert mid["batches_done"] == 1 and mid["total_batches"] == 2
+    assert len(mid["order"]) == len(train)
+
+    # Retomar do checkpoint a meio da época e acabar a época 2.
+    model_c, _, _, state, _ = rnn_load_checkpoint(mid_path)
+    assert state["mid_epoch"]["batches_done"] == 1
+    opt_c = nn.Adam(model_c.params(), lr=0.02)
+    opt_c.load_state_dict(state["optimizer_state"])
+    rng_c = nn.restore_rng(state["rng_state"])
+    hist_c = rnn_train_model(model_c, train, val, epochs=1, batch_size=8,
+                             lr=0.02, seed=SEED, verbose=False,
+                             optimizer=opt_c, rng=rng_c, start_epoch=1,
+                             resume_mid_epoch=state["mid_epoch"],
+                             history=hist_b)
+    assert hist_c is hist_b and len(hist_c) == 2
+    vb = rnn_evaluate(model_c, val)
+
+    # Exato: mesmos pesos, mesma loss de treino da época 2 (totais
+    # parciais preservados) e mesmas métricas no val.
+    max_diff = max(float(np.abs(a - b).max())
+                   for a, b in zip(model_a.get_params(),
+                                   model_c.get_params()))
+    assert max_diff == 0.0, f"pesos divergiram: {max_diff}"
+    assert abs(hist_a[1]["train_loss"] - hist_c[1]["train_loss"]) < 1e-12
+    assert abs(va["char_loss"] - vb["char_loss"]) < 1e-12
+    assert abs(va["char_acc"] - vb["char_acc"]) < 1e-12
+    assert abs(va["loss"] - vb["loss"]) < 1e-12
 
 
 def test_rnn_generation_uses_last_warmup_logits():
@@ -827,6 +960,97 @@ def test_train_text_rnn_n_train_zero_or_negative_rejected(capsys):
     assert "--n-train" in capsys.readouterr().err
 
 
+def test_epochs_zero_or_negative_rejected_all_train_scripts(capsys):
+    """Revisão PR #6 (P2): nenhum dos três scripts de treino validava
+    --epochs — 0 corria zero épocas em silêncio e guardava um
+    checkpoint sem treinar nada. No train_text_rnn.py era pior: num
+    resume a meio da época, o checkpoint guardado perdia o mid_epoch
+    e um resume posterior recomeçava a época do início com
+    pesos/Adam já atualizados. A validação corre logo após o parse,
+    antes de qualquer leitura de ficheiro — por isso o teste não
+    precisa do dataset local."""
+    for name in ("train_text_rnn.py", "train_rnn.py", "train.py"):
+        mod = _load_script(name)
+        assert mod.main(["--epochs", "0"]) == 1, name
+        assert "--epochs" in capsys.readouterr().err, name
+        assert mod.main(["--epochs", "-1"]) == 1, name
+        assert "--epochs" in capsys.readouterr().err, name
+
+
+def test_mid_epoch_resume_rejects_tampered_checkpoint():
+    """Revisão PR #6 (P2): train_model() confiava nos valores do
+    checkpoint a meio da época (ordem, lotes feitos, totais) sem
+    verificar nada — um checkpoint adulterado ou incompatível podia
+    dar treino incompleto ou métricas erradas em silêncio. Cada
+    adulteração abaixo tem de ser rejeitada com ValueError, e o
+    caminho válido continua coberto pelo teste de resume exato."""
+    from kinera import nn
+    from kinera.rnn import RNNModel, build_rnn_sequences
+    from kinera.rnn import train_model as rnn_train_model
+
+    words = list(FALLBACK_WORDS[:20])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=200)
+    seqs = build_rnn_sequences(words, c2i, s2i)
+    train, val = seqs[:15], seqs[15:]
+
+    def _valid_mid():
+        return {"epoch_index": 1, "batches_done": 1, "total_batches": 2,
+                "order": list(range(len(train))),
+                "train_totals": {"loss": 1.0, "char_loss": 1.0,
+                                 "syl_loss": 1.0, "bound_loss": 0.1,
+                                 "char_acc": 0.5},
+                "train_n_batches": 1}
+
+    def _attempt(mid):
+        model = RNNModel(len(cv), len(sv), d=8, hidden=12, seed=SEED)
+        opt = nn.Adam(model.params(), lr=0.02)
+        rng = np.random.default_rng(SEED)
+        return rnn_train_model(model, train, val, epochs=1, batch_size=8,
+                               lr=0.02, seed=SEED, verbose=False,
+                               optimizer=opt, rng=rng, start_epoch=1,
+                               resume_mid_epoch=mid)
+
+    # Ordem a faltar um índice (outro duplicado no lugar).
+    mid = _valid_mid()
+    mid["order"] = mid["order"][:-1] + [mid["order"][0]]
+    with pytest.raises(ValueError, match="permutação"):
+        _attempt(mid)
+    # Ordem com índice fora do dataset.
+    mid = _valid_mid()
+    mid["order"][0] = len(train) + 5
+    with pytest.raises(ValueError, match="permutação"):
+        _attempt(mid)
+    # Ordem curta (len != nº de sequências).
+    mid = _valid_mid()
+    mid["order"] = mid["order"][:-1]
+    with pytest.raises(ValueError, match="permutação"):
+        _attempt(mid)
+    # Lotes feitos fora do intervalo.
+    mid = _valid_mid()
+    mid["batches_done"] = 3
+    with pytest.raises(ValueError, match="batches_done"):
+        _attempt(mid)
+    mid = _valid_mid()
+    mid["batches_done"] = -1
+    with pytest.raises(ValueError, match="batches_done"):
+        _attempt(mid)
+    # Total de lotes incompatível com dataset/batch size atuais.
+    mid = _valid_mid()
+    mid["total_batches"] = 3
+    with pytest.raises(ValueError, match="total_batches"):
+        _attempt(mid)
+    # Totais parciais que não correspondem aos lotes feitos.
+    mid = _valid_mid()
+    mid["train_n_batches"] = 0
+    with pytest.raises(ValueError, match="train_n_batches"):
+        _attempt(mid)
+    # Checkpoint incompleto (sem ordem).
+    mid = _valid_mid()
+    del mid["order"]
+    with pytest.raises(ValueError, match="incompleto"):
+        _attempt(mid)
+
+
 def test_arch_compat_rejects_mismatch():
     """Revisão PR #2: no resume, --hidden/--d diferentes dos do
     checkpoint não mudam o modelo carregado — só o relatório mentia.
@@ -945,3 +1169,56 @@ def test_train_resume_rejects_char_only_mismatch_end_to_end(tmp_path):
     assert rc == 0
     _, _, _, _, meta_char = load_checkpoint(ckpt2_char, HybridModel)
     assert meta_char["char_only"] is True
+
+
+def test_train_resume_rejects_vocab_mismatch_end_to_end(tmp_path):
+    """Revisão PR #6 (P2): o resume feedforward tem de recusar um
+    checkpoint cujos vocabulários/contexto não batem com o dataset
+    atual (check do PR #4, que um push anterior tinha removido por
+    acidente). O fingerprint dos arrays não basta: dois datasets
+    podem ter os mesmos arrays codificados com vocabulários
+    diferentes — o índice passa a significar outro caractere — e o
+    treino continuaria a interpretar os dados errado em silêncio."""
+    from kinera.data import load_processed
+
+    train = _load_script("train.py")
+    data_dir = _synthetic_processed_dir(tmp_path)
+
+    # Checkpoint treinado no dataset A.
+    ckpt = tmp_path / "model.json"
+    rc = train.main(["--data", str(data_dir), "--epochs", "1",
+                     "--save", str(ckpt)])
+    assert rc == 0
+    assert ckpt.exists()
+
+    # Retomar no mesmo dataset funciona.
+    ckpt2 = tmp_path / "model2.json"
+    assert train.main(["--data", str(data_dir), "--epochs", "1",
+                       "--resume", str(ckpt),
+                       "--save", str(ckpt2)]) == 0
+
+    # Dataset B: os MESMOS arrays codificados, mas char_vocab com
+    # dois caracteres trocados. O fingerprint dos arrays é igual —
+    # só o mapeamento índice -> token muda — por isso só a validação
+    # de vocabulário pode apanhar isto.
+    words = list(FALLBACK_WORDS[:50])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=200)
+    train_ex = build_examples(words[:40], c2i, s2i, ctx=4)
+    val_ex = build_examples(words[40:], c2i, s2i, ctx=4)
+    _, _, _, train_a, _ = load_processed(data_dir)
+    assert arrays_fingerprint(train_ex) == arrays_fingerprint(train_a)
+    swapped = list(cv)
+    swapped[3], swapped[4] = swapped[4], swapped[3]
+    data_dir_b = tmp_path / "processed-swapped"
+    save_processed(data_dir_b, swapped, sv, train_ex, val_ex, ctx=4)
+    assert train.main(["--data", str(data_dir_b), "--epochs", "1",
+                       "--resume", str(ckpt)]) == 1
+
+    # Dataset C: mesmos vocabulários, mas contexto diferente (8 em
+    # vez de 4) — o check de ctx também tem de recusar.
+    train_ex8 = build_examples(words[:40], c2i, s2i, ctx=8)
+    val_ex8 = build_examples(words[40:], c2i, s2i, ctx=8)
+    data_dir_c = tmp_path / "processed-ctx8"
+    save_processed(data_dir_c, cv, sv, train_ex8, val_ex8, ctx=8)
+    assert train.main(["--data", str(data_dir_c), "--epochs", "1",
+                       "--resume", str(ckpt)]) == 1

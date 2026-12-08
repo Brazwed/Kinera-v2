@@ -327,9 +327,31 @@ def _batches(seqs, batch_size, rng):
 
 
 def train_epoch(model, seqs, batch_size, optimizer, rng,
-                weights=(1.0, 0.7, 0.3)):
-    totals, n_batches = {}, 0
-    for batch_seqs in _batches(seqs, batch_size, rng):
+                weights=(1.0, 0.7, 0.3), order=None, start_batch=0,
+                init_totals=None, init_n_batches=0, on_batch=None,
+                epoch_index=0):
+    """Uma época de treino.
+
+    `order`/`start_batch`/`init_totals`/`init_n_batches` existem para
+    o checkpoint a meio da época: quem retoma passa a ordem de lotes
+    da época interrompida e o lote onde parou, em vez de baralhar de
+    novo (a ordem voltava a ser a da época 1 e os lotes já feitos
+    repetiam-se). `on_batch` é chamado depois de cada passo do
+    otimizador, com (epoch_index, lotes_feitos, total_lotes, order,
+    totals, n_batches) — é o gancho onde o script guarda o
+    checkpoint a meio da época. Sem estes argumentos o comportamento
+    é o de antes: baralha com o rng e corre a época toda.
+    """
+    if order is None:
+        order = rng.permutation(len(seqs)).tolist()
+    else:
+        order = [int(i) for i in order]
+    batches = [order[i:i + batch_size]
+               for i in range(0, len(order), batch_size)]
+    totals = dict(init_totals) if init_totals else {}
+    n_batches = init_n_batches
+    for batch_index in range(start_batch, len(batches)):
+        batch_seqs = [seqs[j] for j in batches[batch_index]]
         batch = collate(batch_seqs)
         model.zero_grad()
         model._cache["mask"] = batch["mask"]
@@ -343,6 +365,9 @@ def train_epoch(model, seqs, batch_size, optimizer, rng,
         for k, v in losses.items():
             totals[k] = totals.get(k, 0.0) + v
         n_batches += 1
+        if on_batch is not None:
+            on_batch(epoch_index, batch_index + 1, len(batches), order,
+                     totals, n_batches)
     return {k: v / n_batches for k, v in totals.items()}
 
 
@@ -365,21 +390,103 @@ def evaluate(model, seqs, batch_size=256, weights=(1.0, 0.7, 0.3)):
     return {k: v / n_batches for k, v in totals.items()}
 
 
+def _validate_mid_epoch(mid, n_seqs, batch_size):
+    """Valida um checkpoint a meio da época antes de retomar.
+
+    Revisão PR #6 (P2): train_model() confiava nos valores do
+    checkpoint (ordem, lotes feitos, totais) sem verificar nada — um
+    checkpoint adulterado ou incompatível podia dar treino incompleto
+    ou métricas erradas em silêncio. Verifica-se: a ordem tem
+    exatamente os índices do dataset, cada um uma só vez; os lotes
+    feitos estão dentro do intervalo; o total de lotes bate com o
+    dataset e o batch size atuais; os lotes já contados nos totais
+    parciais são os lotes feitos. Erro é ValueError, como o resto
+    das validações de checkpoint (o script apanha-o e sai com 1).
+    """
+    order = mid.get("order")
+    batches_done = mid.get("batches_done")
+    total_batches = mid.get("total_batches")
+    if order is None or batches_done is None or total_batches is None:
+        raise ValueError("checkpoint a meio da época incompleto: faltam "
+                         "'order', 'batches_done' ou 'total_batches'")
+    try:
+        order = [int(i) for i in order]
+        batches_done = int(batches_done)
+        total_batches = int(total_batches)
+    except (TypeError, ValueError):
+        raise ValueError("checkpoint a meio da época inválido: 'order', "
+                         "'batches_done' e 'total_batches' têm de ser "
+                         "inteiros") from None
+    expected_batches = (n_seqs + batch_size - 1) // batch_size
+    if total_batches != expected_batches:
+        raise ValueError(
+            f"checkpoint a meio da época inválido: total_batches "
+            f"{total_batches} não bate com o dataset atual "
+            f"({n_seqs} sequências, batch {batch_size} -> "
+            f"{expected_batches} lotes)")
+    if not 0 <= batches_done <= total_batches:
+        raise ValueError(
+            f"checkpoint a meio da época inválido: batches_done "
+            f"{batches_done} fora do intervalo [0, {total_batches}]")
+    if len(order) != n_seqs or sorted(order) != list(range(n_seqs)):
+        raise ValueError(
+            "checkpoint a meio da época inválido: 'order' não é uma "
+            "permutação dos índices do dataset "
+            f"(len {len(order)} != {n_seqs} ou índices em falta/a mais)")
+    n_batches = mid.get("train_n_batches", batches_done)
+    try:
+        n_batches = int(n_batches)
+    except (TypeError, ValueError):
+        raise ValueError("checkpoint a meio da época inválido: "
+                         "'train_n_batches' tem de ser inteiro") from None
+    if n_batches != batches_done:
+        raise ValueError(
+            f"checkpoint a meio da época inválido: train_n_batches "
+            f"{n_batches} != batches_done {batches_done} — os totais "
+            f"parciais não correspondem aos lotes feitos")
+
+
 def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
                 seed=0, verbose=True, weights=(1.0, 0.7, 0.3),
-                optimizer=None, rng=None, start_epoch=0):
+                optimizer=None, rng=None, start_epoch=0,
+                resume_mid_epoch=None, on_batch=None, history=None):
     """optimizer/rng/start_epoch existem para o resume exato (ponto 7):
     quem retoma passa o Adam e o RNG restaurados do checkpoint e a
     época onde o treino parou; sem eles, cria-se um Adam e um RNG
-    novos da seed, como antes."""
+    novos da seed, como antes.
+
+    `resume_mid_epoch` é o dict `mid_epoch` de um checkpoint guardado
+    a meio de uma época (ordem de lotes, lotes feitos e totais
+    parciais): a época interrompida continua do lote onde parou, com
+    a mesma ordem e os mesmos totais — o treino partido dá
+    exatamente o mesmo que o contínuo. `on_batch` passa para
+    train_epoch (ver aí). `history` é uma lista onde as linhas de
+    época são acumuladas (útil para o checkpoint a meio da época
+    guardar o histórico das épocas já completas); sem ela cria-se
+    uma lista nova, como antes.
+    """
     if rng is None:
         rng = np.random.default_rng(seed)
     if optimizer is None:
         optimizer = nn.Adam(model.params(), lr=lr)
-    history = []
+    if history is None:
+        history = []
+    if resume_mid_epoch is not None:
+        _validate_mid_epoch(resume_mid_epoch, len(train), batch_size)
     for epoch in range(start_epoch, start_epoch + epochs):
-        tr = train_epoch(model, train, batch_size, optimizer, rng,
-                         weights=weights)
+        if resume_mid_epoch is not None and epoch == start_epoch:
+            tr = train_epoch(model, train, batch_size, optimizer, rng,
+                             weights=weights,
+                             order=resume_mid_epoch["order"],
+                             start_batch=resume_mid_epoch["batches_done"],
+                             init_totals=resume_mid_epoch.get("train_totals"),
+                             init_n_batches=resume_mid_epoch.get(
+                                 "train_n_batches", 0),
+                             on_batch=on_batch, epoch_index=epoch)
+        else:
+            tr = train_epoch(model, train, batch_size, optimizer, rng,
+                             weights=weights, on_batch=on_batch,
+                             epoch_index=epoch)
         va = evaluate(model, val, weights=weights)
         row = {"epoch": epoch + 1, **{f"train_{k}": v for k, v in tr.items()},
                **{f"val_{k}": v for k, v in va.items()}}

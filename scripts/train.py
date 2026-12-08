@@ -116,6 +116,13 @@ def main(argv=None):
     ap.add_argument("--resume", type=Path, default=None)
     args = ap.parse_args(argv)
 
+    # Revisão PR #6 (P2): --epochs 0 (ou negativo) corria zero épocas
+    # em silêncio e guardava um checkpoint sem treinar nada. Recusar
+    # logo após o parse, antes de qualquer leitura de ficheiro.
+    if args.epochs <= 0:
+        print("ERRO: --epochs tem de ser > 0.", file=sys.stderr)
+        return 1
+
     if not (args.data / "dataset.json").exists():
         print(f"ERRO: {args.data / 'dataset.json'} não existe.", file=sys.stderr)
         print("Corra primeiro: python scripts/build_dataset.py", file=sys.stderr)

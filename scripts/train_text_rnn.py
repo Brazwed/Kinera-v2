@@ -115,6 +115,9 @@ def main(argv=None):
     ap.add_argument("--source", choices=["blogset", "canarim"],
                     default="blogset",
                     help="Fonte do texto corrido (canarim é secundária).")
+    ap.add_argument("--csv", type=Path, default=BLOGSET_CSV,
+                    help="CSV do BlogSet-BR a usar (omissão: a amostra "
+                         "blogsetbr-exemplos.csv).")  # noqa: E501
     ap.add_argument("--n-train", type=int, default=None,
                     help="Nº de frases de treino (omissão: todas).")
     ap.add_argument("--n-val-posts", type=int, default=200)
@@ -130,8 +133,33 @@ def main(argv=None):
     ap.add_argument("--top-k", type=int, default=None,
                     help="Top-k das amostras geradas (omissão: sem limite).")
     ap.add_argument("--save", type=Path, default=None)
+    ap.add_argument("--save-every", type=int, default=0,
+                    help="Checkpoint a meio da época a cada N lotes "
+                         "(0 = desligado). Guarda o modelo + Adam + RNG "
+                         "e a posição na época (ordem de lotes e lotes "
+                         "feitos) num ficheiro <save>.mid.json — uma "
+                         "época longa (10x: ~2,4h) que morra a meio pode "
+                         "retomar de onde parou em vez de perder tudo. "
+                         "Exige --save.")
     ap.add_argument("--resume", type=Path, default=None)
     args = ap.parse_args(argv)
+
+    # Revisão PR #6 (P2): --epochs 0 (ou negativo) corria zero épocas
+    # e, num resume a meio da época, guardava um checkpoint normal
+    # sem mid_epoch — a época incompleta perdia-se e um resume
+    # posterior recomeçava-a do início com pesos/Adam já atualizados.
+    if args.epochs <= 0:
+        print("ERRO: --epochs tem de ser > 0.", file=sys.stderr)
+        return 1
+    if args.save_every < 0:
+        print("ERRO: --save-every tem de ser >= 0 (0 = desligado).",
+              file=sys.stderr)
+        return 1
+    if args.save_every and not args.save:
+        print("ERRO: --save-every exige --save (o checkpoint a meio "
+              "da época é guardado ao lado do checkpoint final).",
+              file=sys.stderr)
+        return 1
 
     # n_train aqui é um LIMITE (None = todas as frases), mas 0 ou
     # negativo não pode ser aceite em silêncio: [:0] daria um treino
@@ -149,11 +177,11 @@ def main(argv=None):
         posts = load_canarim_outputs(CANARIM_JSONL)
         source_name = "Canarim-Instruct-PTBR (só outputs)"
     else:
-        if not BLOGSET_CSV.exists():
-            print(f"ERRO: {BLOGSET_CSV} não existe.", file=sys.stderr)
+        if not args.csv.exists():
+            print(f"ERRO: {args.csv} não existe.", file=sys.stderr)
             return 1
-        posts = load_blogset(BLOGSET_CSV)
-        source_name = "BlogSet-BR (amostra blogsetbr-exemplos.csv)"
+        posts = load_blogset(args.csv)
+        source_name = f"BlogSet-BR ({args.csv.name})"
     if not SYL_CSV.exists():
         print(f"ERRO: {SYL_CSV} não existe.", file=sys.stderr)
         return 1
@@ -205,6 +233,18 @@ def main(argv=None):
         char_vocab, syl_vocab = ck_char_vocab, ck_syl_vocab
         print(f"A retomar de {args.resume} (épocas feitas: "
               f"{state.get('epochs_done', '?')})")
+        # Resume a meio da época: o checkpoint guarda a ordem de lotes
+        # e os lotes feitos da época interrompida; train_model
+        # continua essa época do lote onde parou, sem rebaralhar.
+        mid_epoch = state.get("mid_epoch")
+        if mid_epoch is not None:
+            print(f"A retomar a meio da época "
+                  f"{mid_epoch['epoch_index'] + 1} "
+                  f"(lote {mid_epoch['batches_done']}/"
+                  f"{mid_epoch['total_batches']})")
+            start_epoch = mid_epoch["epoch_index"]
+        else:
+            start_epoch = state.get("epochs_done", 0)
         # A arquitetura do checkpoint manda: --hidden/--d diferentes
         # não mudariam o modelo carregado, só o relatório. Revisão
         # PR #2: rejeitar em vez de exibir valores errados.
@@ -212,12 +252,12 @@ def main(argv=None):
         if arch_err is not None:
             print(f"ERRO: {arch_err}", file=sys.stderr)
             return 1
-        start_epoch = state.get("epochs_done", 0)
     else:
         model = RNNModel(len(char_vocab), len(syl_vocab),
                          d=args.d, hidden=args.hidden,
                          seed=args.train_seed)
         state = {}
+        mid_epoch = None
         start_epoch = 0
     # Ponto 7: o resume repõe o Adam e o RNG do checkpoint, para
     # continuar exatamente onde o treino parou (sem estado guardado,
@@ -264,11 +304,66 @@ def main(argv=None):
           flush=True)
 
     t0 = time.time()
-    history = train_model(model, train, val, epochs=args.epochs,
-                          batch_size=args.batch_size, lr=args.lr,
-                          seed=args.train_seed, weights=weights,
-                          optimizer=optimizer, rng=rng,
-                          start_epoch=start_epoch)
+    # Checkpoint a meio da época (--save-every N): a cada N lotes
+    # guarda o modelo + Adam + RNG e a posição na época (ordem de
+    # lotes, lotes feitos, totais parciais) no ficheiro .mid.json.
+    # epochs_done no checkpoint a meio da época é o nº de épocas
+    # COMPLETAS (o índice da época atual, a base 0); ao retomar,
+    # essa época continua do lote guardado. Uma falha a guardar não
+    # mata o treino — avisa e segue para o próximo intervalo.
+    history = list(state.get("history", []))
+    on_batch = None
+    if args.save_every:
+        mid_path = args.save.parent / (
+            args.save.stem + ".mid" + args.save.suffix)
+
+        def on_batch(epoch_index, batches_done, total_batches, order,
+                     totals, n_batches):
+            if batches_done % args.save_every != 0:
+                return
+            mid_state = {
+                "epochs_done": epoch_index, "history": history,
+                "lr": optimizer.lr, "batch_size": args.batch_size,
+                "weights": list(weights), "split": split,
+                "mid_epoch": {
+                    "epoch_index": epoch_index,
+                    "batches_done": batches_done,
+                    "total_batches": total_batches,
+                    "order": [int(i) for i in order],
+                    "train_totals": {k: float(v)
+                                     for k, v in totals.items()},
+                    "train_n_batches": n_batches,
+                },
+            }
+            try:
+                save_checkpoint(model, char_vocab, syl_vocab, mid_path,
+                                training_state=mid_state,
+                                optimizer_state=optimizer.state_dict(),
+                                rng_state=nn.rng_state_dict(rng))
+            except Exception as exc:  # noqa: BLE001 - não matar o treino
+                print(f"AVISO: não consegui guardar o checkpoint a "
+                      f"meio da época ({exc}); o treino continua.",
+                      file=sys.stderr)
+                return
+            print(f"Checkpoint a meio da época {epoch_index + 1}: "
+                  f"lote {batches_done}/{total_batches} -> {mid_path}",
+                  flush=True)
+
+    try:
+        history = train_model(model, train, val, epochs=args.epochs,
+                              batch_size=args.batch_size, lr=args.lr,
+                              seed=args.train_seed, weights=weights,
+                              optimizer=optimizer, rng=rng,
+                              start_epoch=start_epoch,
+                              resume_mid_epoch=mid_epoch, on_batch=on_batch,
+                              history=history)
+    except ValueError as exc:
+        # Revisão PR #6 (P2): checkpoint a meio da época adulterado
+        # ou incompatível — a validação em rnn.train_model levanta
+        # ValueError; aqui vira ERRO e saída 1, como as outras
+        # rejeições de resume.
+        print(f"ERRO: {exc}", file=sys.stderr)
+        return 1
     elapsed = time.time() - t0
     after = evaluate(model, val, weights=weights)
     samples_after = _samples(model, char_vocab, syl_vocab,
