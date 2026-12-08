@@ -1,0 +1,124 @@
+{
+ "lexicon": "VERO/Hunspell pt-BR via spylls (pt_BR.dic+pt_BR.aff), probe 32/32; silabas-pt set from syls.csv for same-text comparison",
+ "tokenization": "regex [a-zà-ú]+ on lowercased text; prompt excluded; numbers/punctuation dropped",
+ "item1_blogset_10x_filtered_2ep": {
+  "protocol": "generate_rnn.py temp 0.8 no top-k max-len 120, prompts o/a/hoje/eu/o computador, 40 each, seed 0, 200 samples, checkpoint model-text-rnn-10x-filtered-2ep.json",
+  "old_silabas_rate_reported": 0.185,
+  "old_note": "free-generation rate ~18.5% from earlier work, different sample set; same-text silabas-pt rate below is the direct comparison",
+  "n_tokens": 2458,
+  "n_unique": 1732,
+  "vero_real": 1074,
+  "vero_rate": 0.4369,
+  "silabas_real": 323,
+  "silabas_rate": 0.1314,
+  "vero_rate_by_length": {
+   "1-3": "542/658=0.824",
+   "4-5": "357/576=0.620",
+   "6": "105/318=0.330",
+   "7+": "70/906=0.077"
+  }
+ },
+ "item2_corpus_ptbr": {
+  "protocol": "same as item 1, checkpoint model-text-rnn-corpusptbr.json",
+  "old_silabas_rate_reported": 0.116,
+  "n_tokens": 2282,
+  "n_unique": 1700,
+  "vero_real": 767,
+  "vero_rate": 0.3361,
+  "silabas_real": 243,
+  "silabas_rate": 0.1065,
+  "vero_rate_by_length": {
+   "1-3": "414/543=0.762",
+   "4-5": "241/485=0.497",
+   "6": "66/247=0.267",
+   "7+": "46/1007=0.046"
+  }
+ },
+ "item3_canarim_qa": {
+  "protocol": "50 first Q&A pairs, prompt 'pergunta: <instruction> <input>', temp 0.8, max-len 150, seed 1000+i, checkpoint model-text-rnn-canarim-qa-pilot.json; generated answer = text after 'resposta:' if present else whole generation (no sample emitted 'resposta:' in this run)",
+  "old_silabas_rate_generated_reported": 0.206,
+  "old_silabas_rate_real_reported": 0.8,
+  "generated": {
+   "n_tokens": 963,
+   "n_unique": 737,
+   "vero_real": 361,
+   "vero_rate": 0.3749,
+   "silabas_real": 183,
+   "silabas_rate": 0.19
+  },
+  "real_answers_same_50": {
+   "n_tokens": 2473,
+   "n_unique": 1090,
+   "vero_real": 2415,
+   "vero_rate": 0.9765,
+   "silabas_real": 1685,
+   "silabas_rate": 0.6814
+  }
+ },
+ "item4_pr10_lexical_head_5epoch": {
+  "protocol": "stored free-generation samples from research/results/lexical_head_5epoch.json (5 samples/run, 5 seeds/condition, temp 0.8, top-k 20, max-len 120, BlogSet sample, 5000 sentences, 5 epochs); stored silabas-pt aggregates recomputed from file",
+  "old_silabas_rate_reported": {
+   "control": 0.2193,
+   "word_aux_0.5": 0.2109,
+   "word_aux_1": 0.2943
+  },
+  "conditions": {
+   "control": {
+    "n_runs": 5,
+    "stored_word_count": 342,
+    "stored_known_count": 75,
+    "vero": {
+     "n_tokens": 342,
+     "n_unique": 276,
+     "vero_real": 152,
+     "vero_rate": 0.4444,
+     "silabas_real": 75,
+     "silabas_rate": 0.2193
+    },
+    "stored_silabas_rate": 0.2193
+   },
+   "word_aux_0.5": {
+    "n_runs": 5,
+    "stored_word_count": 313,
+    "stored_known_count": 66,
+    "vero": {
+     "n_tokens": 313,
+     "n_unique": 266,
+     "vero_real": 124,
+     "vero_rate": 0.3962,
+     "silabas_real": 66,
+     "silabas_rate": 0.2109
+    },
+    "stored_silabas_rate": 0.2109
+   },
+   "word_aux_1": {
+    "n_runs": 5,
+    "stored_word_count": 350,
+    "stored_known_count": 103,
+    "vero": {
+     "n_tokens": 350,
+     "n_unique": 276,
+     "vero_real": 169,
+     "vero_rate": 0.4829,
+     "silabas_real": 103,
+     "silabas_rate": 0.2943
+    },
+    "stored_silabas_rate": 0.2943
+   }
+  }
+ },
+ "item5_pr5_context_word_quality": {
+  "status": "not_recalculable",
+  "reason": "JSONs store only aggregate lexicon_hit_rate per context/decoder, not the generated words; rerunning the branch trainings is out of scope",
+  "old_silabas_rates": {
+   "context_sweep_10k_ctx4": 0.014,
+   "context_sweep_10k_ctx8": 0.004,
+   "context_sweep_10k_ctx12": 0.0
+  },
+  "note": "PR5 metric is greedy-completion hit rate from 2-char prefixes, not free-generation lexical rate"
+ },
+ "conclusion": {
+  "relative_gains_held": "partially: Corpus worse than BlogSet held (gap widened); Canarim Q&A far below real answers held; PR10 weight-1.0 gain weakened from +7.5pp to +3.9pp, within noise (n~340 words/condition)",
+  "corrected_baseline_blogset_10x_vero": 0.4369
+ }
+}
