@@ -142,7 +142,7 @@ def load_words(csv_path):
 def build_vocabs(words, max_syl=800):
     """Vocabs de char e de sílaba.
 
-    Char: todas as letras do treino + BOS + EOS + <unk>.
+    Char: todas as letras das palavras recebidas + BOS + EOS + <unk>.
     Quem chama tem de passar SÓ as palavras de treino (issue #3 /
     PR #4): a validação não deve influenciar as classes nem o corte
     das 800 sílabas. Chars da validação fora do vocab viram <unk>.
