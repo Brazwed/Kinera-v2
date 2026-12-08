@@ -32,6 +32,7 @@ from kinera.data import (
     dataset_fingerprint,
     encode_word,
     parse_syllables,
+    save_processed,
     split_words,
 )
 from kinera.text_data import (
@@ -868,3 +869,79 @@ def test_train_rnn_resume_rejects_arch_mismatch_end_to_end(tmp_path):
     assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
                            "--resume", str(ckpt),
                            "--save", str(tmp_path / "rnn2.json")]) == 0
+
+
+def _synthetic_processed_dir(tmp_path):
+    """Dataset processado sintético em tmp_path, para testar o script
+    feedforward sem depender de data/processed/ (gitignored, fora do
+    repo — num clone limpo o dataset real não existe)."""
+    words = list(FALLBACK_WORDS[:50])
+    cv, c2i, sv, s2i = build_vocabs(words, max_syl=200)
+    train = build_examples(words[:40], c2i, s2i, ctx=4)
+    val = build_examples(words[40:], c2i, s2i, ctx=4)
+    data_dir = tmp_path / "processed"
+    save_processed(data_dir, cv, sv, train, val, ctx=4)
+    return data_dir
+
+
+def test_arch_compat_rejects_char_only_mismatch():
+    """Revisão PR #2: no resume, --char-only tem de bater com o
+    use_syllable do checkpoint. O helper rejeita nos dois sentidos;
+    valores iguais passam; char_only=None (chamadas antigas) não
+    verifica a sílaba."""
+    mod = _load_script("train.py")
+    syl_model = HybridModel(10, 10, d=32, hidden=64, ctx=4,
+                            use_syllable=True)
+    char_model = HybridModel(10, 10, d=32, hidden=64, ctx=4,
+                             use_syllable=False)
+    assert mod._arch_compat_error(syl_model, 64, 32, False) is None
+    assert mod._arch_compat_error(char_model, 64, 32, True) is None
+    assert mod._arch_compat_error(syl_model, 64, 32) is None
+    err = mod._arch_compat_error(syl_model, 64, 32, True)
+    assert err is not None and "char-only" in err
+    err = mod._arch_compat_error(char_model, 64, 32, False)
+    assert err is not None and "char-only" in err
+
+
+def test_train_resume_rejects_char_only_mismatch_end_to_end(tmp_path):
+    """O resume pelo script feedforward recusa mesmo, nos dois
+    sentidos: checkpoint com heads de sílaba retomado com --char-only
+    e checkpoint só-char retomado sem --char-only dão erro. Retomar
+    com a flag certa funciona e o metadata guardado reflete a
+    configuração efetiva do modelo, não o argumento pedido."""
+    train = _load_script("train.py")
+    data_dir = _synthetic_processed_dir(tmp_path)
+
+    # Checkpoint com heads de sílaba (default).
+    ckpt = tmp_path / "model.json"
+    rc = train.main(["--data", str(data_dir), "--epochs", "1",
+                     "--save", str(ckpt)])
+    assert rc == 0
+    assert ckpt.exists()
+    assert train.main(["--data", str(data_dir), "--epochs", "1",
+                       "--resume", str(ckpt), "--char-only"]) == 1
+
+    # Checkpoint só-char.
+    ckpt_char = tmp_path / "model-char.json"
+    rc = train.main(["--data", str(data_dir), "--epochs", "1",
+                     "--char-only", "--save", str(ckpt_char)])
+    assert rc == 0
+    assert ckpt_char.exists()
+    assert train.main(["--data", str(data_dir), "--epochs", "1",
+                       "--resume", str(ckpt_char)]) == 1
+
+    # Retomar com a flag certa funciona e o metadata é o efetivo.
+    ckpt2 = tmp_path / "model2.json"
+    rc = train.main(["--data", str(data_dir), "--epochs", "1",
+                     "--resume", str(ckpt),
+                     "--save", str(ckpt2)])
+    assert rc == 0
+    _, _, _, _, meta = load_checkpoint(ckpt2, HybridModel)
+    assert meta["char_only"] is False
+    ckpt2_char = tmp_path / "model2-char.json"
+    rc = train.main(["--data", str(data_dir), "--epochs", "1",
+                     "--resume", str(ckpt_char), "--char-only",
+                     "--save", str(ckpt2_char)])
+    assert rc == 0
+    _, _, _, _, meta_char = load_checkpoint(ckpt2_char, HybridModel)
+    assert meta_char["char_only"] is True

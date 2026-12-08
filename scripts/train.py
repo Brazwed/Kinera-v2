@@ -38,18 +38,29 @@ def _samples(model, char_vocab, syl_vocab, seed=0):
             for i, p in enumerate(PROMPTS)]
 
 
-def _arch_compat_error(model, hidden, d):
-    """Devolve uma mensagem de erro se --hidden/--d pedirem uma
-    arquitetura diferente da do modelo carregado do checkpoint, ou
-    None se baterem. O checkpoint manda na arquitetura: o modelo
-    carregado usa hidden/d guardados, por isso pedir outros valores
-    não mudaria o modelo — só o relatório mentiria. Revisão PR #2."""
+def _arch_compat_error(model, hidden, d, char_only=None):
+    """Devolve uma mensagem de erro se --hidden/--d/--char-only pedirem
+    uma arquitetura diferente da do modelo carregado do checkpoint,
+    ou None se baterem. O checkpoint manda na arquitetura: o modelo
+    carregado usa hidden/d/use_syllable guardados, por isso pedir
+    outros valores não mudaria o modelo — só o relatório mentiria.
+    char_only=None (default) não verifica a sílaba, para compat com
+    chamadas antigas; num resume passa-se args.char_only. Revisão
+    PR #2."""
     if hidden != model.hidden or d != model.d:
         return (f"o checkpoint foi treinado com hidden={model.hidden}, "
                 f"d={model.d}, esta corrida pede hidden={hidden}, "
                 f"d={d}; a arquitetura do checkpoint não pode mudar. "
                 f"Use --hidden {model.hidden} --d {model.d} para "
                 f"retomar.")
+    if char_only is not None and (not char_only) != model.use_syllable:
+        want = "só-char" if char_only else "com heads de sílaba"
+        got = ("só-char" if not model.use_syllable
+               else "com heads de sílaba")
+        return (f"o checkpoint foi treinado {got}, esta corrida pede "
+                f"{want}; a arquitetura do checkpoint não pode mudar. "
+                f"Use {'--char-only' if not model.use_syllable else 'sem --char-only'} "
+                f"para retomar.")
     return None
 
 
@@ -135,10 +146,11 @@ def main(argv=None):
             args.resume, HybridModel)
         print(f"A retomar de {args.resume} (épocas feitas: "
               f"{state.get('epochs_done', '?')})")
-        # A arquitetura do checkpoint manda: --hidden/--d diferentes
-        # não mudariam o modelo carregado, só o relatório. Revisão
-        # PR #2: rejeitar em vez de exibir valores errados.
-        arch_err = _arch_compat_error(model, args.hidden, args.d)
+        # A arquitetura do checkpoint manda: --hidden/--d/--char-only
+        # diferentes não mudariam o modelo carregado, só o relatório.
+        # Revisão PR #2: rejeitar em vez de exibir valores errados.
+        arch_err = _arch_compat_error(model, args.hidden, args.d,
+                                      args.char_only)
         if arch_err is not None:
             print(f"ERRO: {arch_err}", file=sys.stderr)
             return 1
@@ -152,7 +164,7 @@ def main(argv=None):
         start_epoch = 0
     print(f"Modelo: {model.n_params} parâmetros "
           f"(hidden: {model.hidden}, d: {model.d}, "
-          f"char-only: {args.char_only})")
+          f"char-only: {not model.use_syllable})")
     # Ponto 7: o resume repõe o Adam e o RNG do checkpoint, para
     # continuar exatamente onde o treino parou. Sem estado guardado
     # (checkpoint v1), o Adam e o RNG recomeçam do zero, como antes.
@@ -205,13 +217,13 @@ def main(argv=None):
     if args.save:
         save_checkpoint(model, char_vocab, syl_vocab, args.save,
                         training_state=state,
-                        metadata={"char_only": args.char_only},
+                        metadata={"char_only": not model.use_syllable},
                         optimizer_state=optimizer.state_dict(),
                         rng_state=nn.rng_state_dict(rng))
         print(f"Checkpoint guardado em {args.save}")
 
     report = {
-        "params": model.n_params, "char_only": args.char_only,
+        "params": model.n_params, "char_only": not model.use_syllable,
         "epochs": args.epochs, "lr": args.lr,
         "before": before, "after": after, "history": history,
         "samples_before": samples_before, "samples_after": samples_after,
