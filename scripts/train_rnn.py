@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from kinera import nn  # noqa: E402
 from kinera.data import (  # noqa: E402
     build_vocabs,
+    dataset_fingerprint,
     load_words,
     split_words,
 )
@@ -55,12 +56,29 @@ def _samples(model, char_vocab, syl_vocab, seed=0, temperature=0.8,
             for i, p in enumerate(PROMPTS)]
 
 
-def _resume_compat_error(state, batch_size, weights=None):
+def _arch_compat_error(model, hidden, d):
+    """Devolve uma mensagem de erro se --hidden/--d pedirem uma
+    arquitetura diferente da do modelo carregado do checkpoint, ou
+    None se baterem. O checkpoint manda na arquitetura: o modelo
+    carregado usa hidden/d guardados, por isso pedir outros valores
+    não mudaria o modelo — só o relatório mentiria. Revisão PR #2."""
+    if hidden != model.hidden or d != model.d:
+        return (f"o checkpoint foi treinado com hidden={model.hidden}, "
+                f"d={model.d}, esta corrida pede hidden={hidden}, "
+                f"d={d}; a arquitetura do checkpoint não pode mudar. "
+                f"Use --hidden {model.hidden} --d {model.d} para "
+                f"retomar.")
+    return None
+
+
+def _resume_compat_error(state, batch_size, weights=None, split=None):
     """Devolve uma mensagem de erro se o checkpoint foi treinado com
-    batch_size ou pesos da loss diferentes dos pedidos, ou None se for
-    compatível. Um resume com outra ordem de lotes ou outro objetivo
-    não seria uma retomada exata. Checkpoints v1 não guardam estes
-    campos — nesse caso não há nada a rejeitar."""
+    batch_size, pesos da loss ou conjunto de treino diferentes dos
+    pedidos, ou None se for compatível. Um resume com outra ordem de
+    lotes, outro objetivo ou outros dados não seria uma retomada
+    exata. Checkpoints v1 não guardam estes campos — nesse caso não
+    há nada a rejeitar. `split` é um dict com seed, n_train, n_val e
+    train_fingerprint (ver dataset_fingerprint em kinera/data.py)."""
     if state.get("batch_size") is not None \
             and state["batch_size"] != batch_size:
         return (f"o checkpoint foi treinado com batch_size "
@@ -73,6 +91,14 @@ def _resume_compat_error(state, batch_size, weights=None):
                 f"{tuple(state['weights'])}, esta corrida usa {weights}; "
                 f"a loss de treino/validação muda e o resume deixa de "
                 f"ser exato.")
+    if split is not None and state.get("split") is not None:
+        saved = state["split"]
+        for key, saved_value in saved.items():
+            if key in split and split[key] != saved_value:
+                return (f"o checkpoint foi treinado com {key} "
+                        f"{saved_value!r}, esta corrida usa "
+                        f"{split[key]!r}; o conjunto de treino muda e o "
+                        f"resume deixa de ser exato.")
     return None
 
 
@@ -112,6 +138,12 @@ def main(argv=None):
     # corte das 800 sílabas mais frequentes.
     train_words, val_words = split_words(words, n_train, args.n_val,
                                          args.seed)
+    # Identidade do conjunto de treino (revisão PR #2): o fingerprint
+    # e os parâmetros do split vão para o checkpoint, e o resume
+    # rejeita dados diferentes — mudar --seed ou --n-train muda o
+    # conjunto e o resume deixaria de ser exato.
+    split = {"seed": args.seed, "n_train": n_train, "n_val": args.n_val,
+             "train_fingerprint": dataset_fingerprint(train_words)}
     char_vocab, char_to_id, syl_vocab, syl_to_id = build_vocabs(
         train_words)
     val_char_unk = sum(1 for w, _ in val_words for ch in w
@@ -145,6 +177,13 @@ def main(argv=None):
         char_vocab, syl_vocab = ck_char_vocab, ck_syl_vocab
         print(f"A retomar de {args.resume} (épocas feitas: "
               f"{state.get('epochs_done', '?')})")
+        # A arquitetura do checkpoint manda: --hidden/--d diferentes
+        # não mudariam o modelo carregado, só o relatório. Revisão
+        # PR #2: rejeitar em vez de exibir valores errados.
+        arch_err = _arch_compat_error(model, args.hidden, args.d)
+        if arch_err is not None:
+            print(f"ERRO: {arch_err}", file=sys.stderr)
+            return 1
         start_epoch = state.get("epochs_done", 0)
     else:
         model = RNNModel(len(char_vocab), len(syl_vocab),
@@ -174,7 +213,8 @@ def main(argv=None):
                   f"guardou lr {optimizer.lr}; o resume usa o lr "
                   f"guardado.", file=sys.stderr)
     weights = (1.0, args.syl_weight, 0.3)
-    compat_err = _resume_compat_error(state, args.batch_size, weights)
+    compat_err = _resume_compat_error(state, args.batch_size, weights,
+                                      split=split)
     if compat_err is not None:
         print(f"ERRO: {compat_err}", file=sys.stderr)
         return 1
@@ -186,8 +226,8 @@ def main(argv=None):
                   file=sys.stderr)
             return 1
         print("RNG de treino restaurado do checkpoint")
-    print(f"Modelo: {model.n_params} parâmetros (hidden {args.hidden}, "
-          f"d {args.d})")
+    print(f"Modelo: {model.n_params} parâmetros (hidden {model.hidden}, "
+          f"d {model.d})")
 
     before = evaluate(model, val, weights=weights)
     samples_before = _samples(model, char_vocab, syl_vocab,
@@ -212,7 +252,7 @@ def main(argv=None):
 
     state = {"epochs_done": start_epoch + args.epochs, "history": history,
              "lr": optimizer.lr, "batch_size": args.batch_size,
-             "weights": list(weights)}
+             "weights": list(weights), "split": split}
     if args.save:
         save_checkpoint(model, char_vocab, syl_vocab, args.save,
                         training_state=state,
@@ -221,7 +261,7 @@ def main(argv=None):
         print(f"Checkpoint guardado em {args.save}")
 
     report = {
-        "params": model.n_params, "hidden": args.hidden, "d": args.d,
+        "params": model.n_params, "hidden": model.hidden, "d": model.d,
         "syl_weight": args.syl_weight,
         "n_train_words": len(train), "n_val_words": len(val),
         "epochs": args.epochs, "lr": args.lr, "elapsed_s": elapsed,

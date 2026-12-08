@@ -23,6 +23,7 @@ várias categorias) entram uma vez só, com a primeira silabificação.
 """
 
 import csv
+import hashlib
 import json
 import re
 from collections import Counter
@@ -37,6 +38,8 @@ __all__ = [
     "encode_word",
     "build_examples",
     "split_words",
+    "dataset_fingerprint",
+    "arrays_fingerprint",
     "save_processed",
     "load_processed",
     "FALLBACK_WORDS",
@@ -257,6 +260,50 @@ def split_words(words, n_train=1000, n_val=1000, seed=42):
     idx = rng.permutation(len(words))
     shuffled = [words[i] for i in idx]
     return shuffled[n_val:n_val + n_train], shuffled[:n_val]
+
+
+def dataset_fingerprint(items):
+    """SHA256 que identifica um conjunto de treino.
+
+    Cada item pode ser uma palavra (palavra, [sílabas]) ou uma frase
+    (str). A ordem conta: o mesmo conjunto noutra ordem dá outro
+    fingerprint — o split é determinístico (seed fixa), por isso a
+    mesma corrida reproduz sempre o mesmo valor, e mudar a seed, o
+    n_train ou a fonte muda-o. Serve para o resume validar que está
+    a retomar sobre exatamente os mesmos dados de treino (revisão
+    PR #2: sem isto, --seed ou --n-train diferentes retomavam em
+    silêncio sobre dados diferentes e o resume deixava de ser exato).
+    """
+    h = hashlib.sha256()
+    for item in items:
+        if isinstance(item, (tuple, list)):
+            h.update(str(item[0]).encode("utf-8"))
+            for part in item[1]:
+                h.update(b"|")
+                h.update(str(part).encode("utf-8"))
+        else:
+            h.update(str(item).encode("utf-8"))
+        h.update(b"\x00")
+    return h.hexdigest()
+
+
+def arrays_fingerprint(arrays):
+    """SHA256 que identifica um dataset processado (dict de arrays).
+
+    Usado pelo treino feedforward (scripts/train.py), cujo dataset
+    vem de data/processed/dataset.json: o fingerprint cobre os
+    arrays de treino (nomes, shapes, dtypes e bytes), por isso
+    retomar sobre outro dataset processado é rejeitado no resume.
+    """
+    h = hashlib.sha256()
+    for key in sorted(arrays):
+        arr = np.ascontiguousarray(arrays[key])
+        h.update(str(key).encode("utf-8"))
+        h.update(str(arr.shape).encode("utf-8"))
+        h.update(str(arr.dtype).encode("utf-8"))
+        h.update(arr.tobytes())
+        h.update(b"\x00")
+    return h.hexdigest()
 
 
 def save_processed(path, char_vocab, syl_vocab, train, val, ctx):

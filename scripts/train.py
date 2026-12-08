@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from kinera import nn  # noqa: E402
 from kinera.checkpoint import load_checkpoint, save_checkpoint  # noqa: E402
-from kinera.data import load_processed  # noqa: E402
+from kinera.data import arrays_fingerprint, load_processed  # noqa: E402
 from kinera.generate import generate  # noqa: E402
 from kinera.model import HybridModel  # noqa: E402
 from kinera.train import evaluate, train_model  # noqa: E402
@@ -38,13 +38,31 @@ def _samples(model, char_vocab, syl_vocab, seed=0):
             for i, p in enumerate(PROMPTS)]
 
 
-def _resume_compat_error(state, batch_size, weights=None):
+def _arch_compat_error(model, hidden, d):
+    """Devolve uma mensagem de erro se --hidden/--d pedirem uma
+    arquitetura diferente da do modelo carregado do checkpoint, ou
+    None se baterem. O checkpoint manda na arquitetura: o modelo
+    carregado usa hidden/d guardados, por isso pedir outros valores
+    não mudaria o modelo — só o relatório mentiria. Revisão PR #2."""
+    if hidden != model.hidden or d != model.d:
+        return (f"o checkpoint foi treinado com hidden={model.hidden}, "
+                f"d={model.d}, esta corrida pede hidden={hidden}, "
+                f"d={d}; a arquitetura do checkpoint não pode mudar. "
+                f"Use --hidden {model.hidden} --d {model.d} para "
+                f"retomar.")
+    return None
+
+
+def _resume_compat_error(state, batch_size, weights=None, split=None):
     """Devolve uma mensagem de erro se o checkpoint foi treinado com
-    batch_size ou pesos da loss diferentes dos pedidos, ou None se for
-    compatível. Um resume com outra ordem de lotes não seria uma
-    retomada exata. Checkpoints v1 não guardam estes campos — nesse
-    caso não há nada a rejeitar. O feedforward não guarda pesos da
-    loss (são sempre os mesmos), por isso weights é None aqui."""
+    batch_size, pesos da loss ou conjunto de treino diferentes dos
+    pedidos, ou None se for compatível. Um resume com outra ordem de
+    lotes, outro objetivo ou outros dados não seria uma retomada
+    exata. Checkpoints v1 não guardam estes campos — nesse caso não
+    há nada a rejeitar. O feedforward não guarda pesos da loss (são
+    sempre os mesmos), por isso weights é None aqui. `split` é um
+    dict com ctx, nº de posições de treino e o fingerprint dos arrays
+    de treino (ver arrays_fingerprint em kinera/data.py)."""
     if state.get("batch_size") is not None \
             and state["batch_size"] != batch_size:
         return (f"o checkpoint foi treinado com batch_size "
@@ -57,6 +75,14 @@ def _resume_compat_error(state, batch_size, weights=None):
                 f"{tuple(state['weights'])}, esta corrida usa {weights}; "
                 f"a loss de treino/validação muda e o resume deixa de "
                 f"ser exato.")
+    if split is not None and state.get("split") is not None:
+        saved = state["split"]
+        for key, saved_value in saved.items():
+            if key in split and split[key] != saved_value:
+                return (f"o checkpoint foi treinado com {key} "
+                        f"{saved_value!r}, esta corrida usa "
+                        f"{split[key]!r}; o conjunto de treino muda e o "
+                        f"resume deixa de ser exato.")
     return None
 
 
@@ -91,16 +117,31 @@ def main(argv=None):
               f"python scripts/build_dataset.py --ctx {args.ctx}",
               file=sys.stderr)
         return 1
-    print(f"Contexto: {ctx} chars, hidden: {args.hidden}, d: {args.d}")
+    # hidden/d só são conhecidos depois de carregar o modelo: num
+    # resume vêm do checkpoint, não dos argumentos (revisão PR #2).
+    print(f"Contexto: {ctx} chars")
     print(f"Treino: {train['x_char'].shape[0]} posições, "
           f"validação: {val['x_char'].shape[0]} posições")
     print(f"Vocab: {len(char_vocab)} chars, {len(syl_vocab)} sílabas")
+    # Identidade do conjunto de treino (revisão PR #2): o fingerprint
+    # dos arrays de treino vai para o checkpoint, e o resume rejeita
+    # dados diferentes.
+    split = {"ctx": ctx,
+             "n_train_positions": int(train["x_char"].shape[0]),
+             "train_fingerprint": arrays_fingerprint(train)}
 
     if args.resume:
         model, char_vocab, syl_vocab, state, _ = load_checkpoint(
             args.resume, HybridModel)
         print(f"A retomar de {args.resume} (épocas feitas: "
               f"{state.get('epochs_done', '?')})")
+        # A arquitetura do checkpoint manda: --hidden/--d diferentes
+        # não mudariam o modelo carregado, só o relatório. Revisão
+        # PR #2: rejeitar em vez de exibir valores errados.
+        arch_err = _arch_compat_error(model, args.hidden, args.d)
+        if arch_err is not None:
+            print(f"ERRO: {arch_err}", file=sys.stderr)
+            return 1
         start_epoch = state.get("epochs_done", 0)
     else:
         model = HybridModel(len(char_vocab), len(syl_vocab),
@@ -110,7 +151,8 @@ def main(argv=None):
         state = {}
         start_epoch = 0
     print(f"Modelo: {model.n_params} parâmetros "
-          f"(char-only: {args.char_only})")
+          f"(hidden: {model.hidden}, d: {model.d}, "
+          f"char-only: {args.char_only})")
     # Ponto 7: o resume repõe o Adam e o RNG do checkpoint, para
     # continuar exatamente onde o treino parou. Sem estado guardado
     # (checkpoint v1), o Adam e o RNG recomeçam do zero, como antes.
@@ -131,7 +173,8 @@ def main(argv=None):
             print(f"AVISO: --lr {args.lr} ignorado — o checkpoint "
                   f"guardou lr {optimizer.lr}; o resume usa o lr "
                   f"guardado.", file=sys.stderr)
-    compat_err = _resume_compat_error(state, args.batch_size)
+    compat_err = _resume_compat_error(state, args.batch_size,
+                                      split=split)
     if compat_err is not None:
         print(f"ERRO: {compat_err}", file=sys.stderr)
         return 1
@@ -157,7 +200,8 @@ def main(argv=None):
     samples_after = _samples(model, char_vocab, syl_vocab)
 
     state = {"epochs_done": start_epoch + args.epochs, "history": history,
-             "lr": optimizer.lr, "batch_size": args.batch_size}
+             "lr": optimizer.lr, "batch_size": args.batch_size,
+             "split": split}
     if args.save:
         save_checkpoint(model, char_vocab, syl_vocab, args.save,
                         training_state=state,

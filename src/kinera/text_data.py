@@ -128,6 +128,8 @@ def split_texts(texts, n_val=200, seed=42):
     treino nunca muda a validação. Frases de um mesmo post nunca se
     misturam entre treino e validação.
     """
+    if n_val <= 0:
+        raise ValueError(f"n_val ({n_val}) tem de ser > 0")
     if n_val >= len(texts):
         raise ValueError(f"n_val ({n_val}) >= nº de posts ({len(texts)})")
     rng = np.random.default_rng(seed)

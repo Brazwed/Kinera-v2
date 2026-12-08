@@ -26,8 +26,10 @@ from kinera.data import (
     EOS,
     FALLBACK_WORDS,
     UNK_SYL,
+    arrays_fingerprint,
     build_examples,
     build_vocabs,
+    dataset_fingerprint,
     encode_word,
     parse_syllables,
     split_words,
@@ -645,14 +647,87 @@ def _load_script(name):
     return mod
 
 
-def test_train_rnn_n_train_zero_reaches_split_words():
+def _synthetic_syls_csv(tmp_path, n_words=2200):
+    """CSV sintético no formato do silabas-pt, para os testes não
+    dependerem de data/raw/ (gitignored, fora do repo — num clone
+    limpo o CSV real não existe). Todas as sílabas têm 2 letras,
+    por isso a junção é inequívoca e a silabificação reconstrói
+    sempre a palavra, como load_words() exige."""
+    import csv
+    import itertools
+
+    syls = ["ba", "be", "bi", "bo", "bu", "ca", "ce", "ci", "co", "cu",
+            "da", "de", "di", "do", "du", "fa", "fe", "fi", "fo", "fu",
+            "ga", "ge", "gi", "go", "gu", "ja", "je", "ji", "jo", "ju",
+            "la", "le", "li", "lo", "lu", "ma", "me", "mi", "mo", "mu",
+            "na", "ne", "ni", "no", "nu", "pa", "pe", "pi", "po", "pu",
+            "ra", "re", "ri", "ro", "ru", "sa", "se", "si", "so", "su",
+            "ta", "te", "ti", "to", "tu", "va", "ve", "vi", "vo", "vu",
+            "za", "ze", "zi", "zo", "zu"]
+    combos = []
+    for size in (2, 3):
+        for combo in itertools.product(syls, repeat=size):
+            combos.append(combo)
+            if len(combos) >= n_words:
+                break
+        if len(combos) >= n_words:
+            break
+    path = tmp_path / "syls.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["word", "category", "syl", "syl_positions",
+                         "syl_strong"])
+        for combo in combos:
+            writer.writerow(["".join(combo), "nome", "|".join(combo),
+                             "[]", "0"])
+    return path
+
+
+def _load_train_rnn_with_synthetic_csv(tmp_path, n_words=2200):
+    """Carrega train_rnn.py com RAW_CSV apontado para um CSV
+    sintético em tmp_path — o teste nunca lê data/raw/."""
+    train_rnn = _load_script("train_rnn.py")
+    csv_path = _synthetic_syls_csv(tmp_path, n_words)
+    train_rnn.RAW_CSV = csv_path
+    return train_rnn
+
+
+def test_dataset_fingerprint():
+    """Revisão PR #2: o fingerprint identifica o conjunto de treino
+    — mesmo input dá o mesmo valor, mudar o conjunto ou a ordem muda-o."""
+    words = list(FALLBACK_WORDS[:20])
+    fp = dataset_fingerprint(words)
+    assert len(fp) == 64
+    assert dataset_fingerprint(words) == fp
+    assert dataset_fingerprint(words[:10]) != fp
+    assert dataset_fingerprint(list(reversed(words))) != fp
+    assert dataset_fingerprint(["o computador está na casa"]) != fp
+    arrs = {"a": np.array([1, 2, 3]), "b": np.array([0.5])}
+    assert arrays_fingerprint(arrs) == arrays_fingerprint(arrs)
+    assert arrays_fingerprint({"a": np.array([1, 2, 4]),
+                               "b": np.array([0.5])}) != \
+        arrays_fingerprint(arrs)
+
+
+def test_train_rnn_n_train_zero_reaches_split_words(tmp_path):
     """Revisão PR #2 (follow-up): --n-train 0 não pode ser ignorado
     silenciosamente. Antes, `args.n_train or default` trocava o 0
     pelo dataset completo; agora o 0 chega ao split_words e é
-    rejeitado com ValueError."""
-    train_rnn = _load_script("train_rnn.py")
+    rejeitado com ValueError. Corre sobre um CSV sintético em
+    tmp_path — não lê data/raw/ e passa num clone limpo."""
+    train_rnn = _load_train_rnn_with_synthetic_csv(tmp_path, 30)
+    assert str(train_rnn.RAW_CSV).startswith(str(tmp_path))
     with pytest.raises(ValueError):
         train_rnn.main(["--n-train", "0", "--epochs", "1"])
+
+
+def test_train_rnn_main_without_csv_returns_error(tmp_path):
+    """Prova da premissa da revisão: sem CSV, main() devolve 1 antes
+    de chegar ao split — por isso o teste anterior precisa do CSV
+    sintético para o ValueError ser significativo."""
+    train_rnn = _load_script("train_rnn.py")
+    train_rnn.RAW_CSV = tmp_path / "inexistente.csv"
+    assert train_rnn.main(["--n-train", "0", "--epochs", "1"]) == 1
 
 
 def test_resume_compat_rejects_mismatch():
@@ -674,13 +749,33 @@ def test_resume_compat_rejects_mismatch():
         # Pesos diferentes: rejeita.
         err = check(state, 64, (1.0, 0.3, 0.3))
         assert err is not None and "pesos" in err
+        # Split: sem campo guardado (v1) passa; igual passa.
+        split = {"seed": 42, "n_train": 1000, "n_val": 1000,
+                 "train_fingerprint": "abc"}
+        state_split = dict(state, split=split)
+        assert check(state_split, 64, (1.0, 0.7, 0.3),
+                     split=split) is None
+        assert check(state, 64, (1.0, 0.7, 0.3), split=split) is None
+        # Split diferente: rejeita (seed, n_train, fingerprint).
+        err = check(state_split, 64, (1.0, 0.7, 0.3),
+                    split={**split, "seed": 43})
+        assert err is not None and "seed" in err
+        err = check(state_split, 64, (1.0, 0.7, 0.3),
+                    split={**split, "n_train": 500})
+        assert err is not None and "n_train" in err
+        err = check(state_split, 64, (1.0, 0.7, 0.3),
+                    split={**split, "train_fingerprint": "xyz"})
+        assert err is not None and "fingerprint" in err
 
 
 def test_train_rnn_resume_rejects_mismatch_end_to_end(tmp_path):
     """O resume pelo script recusa mesmo: treina 1 época com 1k
-    palavras, guarda o checkpoint e tenta retomar com batch_size e
-    com peso de sílaba diferentes — as duas têm de sair com erro."""
-    train_rnn = _load_script("train_rnn.py")
+    palavras sintéticas, guarda o checkpoint e tenta retomar com
+    batch_size, peso de sílaba, seed e n_train diferentes — todas
+    têm de sair com erro. Retomar com as mesmas configurações tem
+    de funcionar. Corre sobre um CSV sintético em tmp_path — não lê
+    data/raw/ e passa num clone limpo."""
+    train_rnn = _load_train_rnn_with_synthetic_csv(tmp_path)
     ckpt = tmp_path / "rnn.json"
     rc = train_rnn.main(["--n-train", "1000", "--epochs", "1",
                          "--save", str(ckpt)])
@@ -692,3 +787,84 @@ def test_train_rnn_resume_rejects_mismatch_end_to_end(tmp_path):
     assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
                            "--resume", str(ckpt),
                            "--syl-weight", "0.3"]) == 1
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt),
+                           "--seed", "43"]) == 1
+    assert train_rnn.main(["--n-train", "500", "--epochs", "1",
+                           "--resume", str(ckpt)]) == 1
+    # Mesmas configurações: o resume funciona.
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt),
+                           "--save", str(tmp_path / "rnn2.json")]) == 0
+
+
+def test_split_texts_rejects_nonpositive_n_val():
+    """Revisão PR #2: split_texts() só rejeitava n_val >= nº de posts.
+    n_val=0 dava uma validação vazia e n_val=-1 uma divisão com
+    semântica invertida — agora ambos são rejeitados, como no
+    split_words()."""
+    posts = [f"Post número {i}. Frase de teste aqui!" for i in range(10)]
+    with pytest.raises(ValueError):
+        split_texts(posts, n_val=0, seed=42)
+    with pytest.raises(ValueError):
+        split_texts(posts, n_val=-1, seed=42)
+    tr, va = split_texts(posts, n_val=2, seed=42)
+    assert len(va) == 2 and len(tr) == 8
+
+
+def test_train_text_rnn_n_train_zero_or_negative_rejected(capsys):
+    """Revisão PR #2: em train_text_rnn.py, `if args.n_train:` ignorava
+    o 0 em silêncio e aceitava negativos (slicing [:-5] cortava as
+    últimas 5 frases). A validação corre logo após o parse, antes de
+    qualquer leitura de ficheiro — por isso o teste não precisa do
+    dataset local e a mensagem de erro prova que foi o --n-train, e
+    não a falta do CSV, a rejeitar a corrida."""
+    mod = _load_script("train_text_rnn.py")
+    assert mod.main(["--n-train", "0", "--epochs", "1"]) == 1
+    assert "--n-train" in capsys.readouterr().err
+    assert mod.main(["--n-train", "-5", "--epochs", "1"]) == 1
+    assert "--n-train" in capsys.readouterr().err
+
+
+def test_arch_compat_rejects_mismatch():
+    """Revisão PR #2: no resume, --hidden/--d diferentes dos do
+    checkpoint não mudam o modelo carregado — só o relatório mentia.
+    O helper rejeita nos três scripts; valores iguais passam."""
+    from kinera.rnn import RNNModel
+
+    for name, make_model in (
+            ("train_rnn.py",
+             lambda: RNNModel(10, 10, d=32, hidden=64)),
+            ("train_text_rnn.py",
+             lambda: RNNModel(10, 10, d=32, hidden=64)),
+            ("train.py",
+             lambda: HybridModel(10, 10, d=32, hidden=64, ctx=4))):
+        mod = _load_script(name)
+        model = make_model()
+        assert mod._arch_compat_error(model, 64, 32) is None
+        err = mod._arch_compat_error(model, 128, 32)
+        assert err is not None and "hidden" in err
+        err = mod._arch_compat_error(model, 64, 16)
+        assert err is not None and "d=" in err
+
+
+def test_train_rnn_resume_rejects_arch_mismatch_end_to_end(tmp_path):
+    """O resume pelo script recusa mesmo: treina 1 época com hidden 64
+    num CSV sintético, guarda o checkpoint e tenta retomar com
+    --hidden 128 e com --d 16 — os dois têm de sair com erro.
+    Retomar com os mesmos valores tem de funcionar."""
+    train_rnn = _load_train_rnn_with_synthetic_csv(tmp_path)
+    ckpt = tmp_path / "rnn.json"
+    rc = train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                         "--save", str(ckpt)])
+    assert rc == 0
+    assert ckpt.exists()
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt),
+                           "--hidden", "128"]) == 1
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt),
+                           "--d", "16"]) == 1
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt),
+                           "--save", str(tmp_path / "rnn2.json")]) == 0
