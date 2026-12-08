@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 35494)
-Total output lines: 3934
-
 {
   "protocol": {
     "posts": 2749,
@@ -1685,7 +1682,613 @@ Total output lines: 3934
             {
               "prompt": "o ",
               "text": "muite se parios enus nar os fpis dra fidas des matror!",
-              "terminated": tr…5494 tokens truncated…": 0,
+              "terminated": true,
+              "truncated": false,
+              "n_words": 11,
+              "known_words": 1,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "a ",
+              "text": "vement ante des cos as meusha pullo, pumes is indose dos deites destim es dosso plados dei nos etinho nia, cambe eute da",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 23,
+              "known_words": 3,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "eu ",
+              "text": "dedo ele se as este que terfilha sendor deus, sentar munhos tom nuacundor tol dest, ente as do temos osques os encafpito",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 22,
+              "known_words": 10,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "quando ",
+              "text": "elem.",
+              "terminated": true,
+              "truncated": false,
+              "n_words": 1,
+              "known_words": 0,
+              "word_head_count": 0,
+              "open_char_count": 0
+            }
+          ]
+        },
+        "hybrid": {
+          "word_count": 80,
+          "known_word_count": 17,
+          "lexical_rate": 0.2125,
+          "word_repeat_rate": 0.025000000000000022,
+          "repeated_bigram_rate": 0.0,
+          "terminated_count": 2,
+          "truncated_count": 3,
+          "word_head_count": 0,
+          "open_char_count": 80,
+          "samples": [
+            {
+              "text": "misa da pres os nope de expore dontitis essa dessa antis sos moso, ampor comois nulholés, nesco é sento pos es dorite de",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 23,
+              "known_words": 3,
+              "word_head_count": 0,
+              "open_char_count": 23,
+              "prompt": "hoje "
+            },
+            {
+              "text": "muite se parios enus nar os fpis dra fidas des matror!",
+              "terminated": true,
+              "truncated": false,
+              "n_words": 11,
+              "known_words": 1,
+              "word_head_count": 0,
+              "open_char_count": 11,
+              "prompt": "o "
+            },
+            {
+              "text": "vement ante des cos as meusha pullo, pumes is indose dos deites destim es dosso plados dei nos etinho nia, cambe eute da",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 23,
+              "known_words": 3,
+              "word_head_count": 0,
+              "open_char_count": 23,
+              "prompt": "a "
+            },
+            {
+              "text": "dedo ele se as este que terfilha sendor deus, sentar munhos tom nuacundor tol dest, ente as do temos osques os encafpito",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 22,
+              "known_words": 10,
+              "word_head_count": 0,
+              "open_char_count": 22,
+              "prompt": "eu "
+            },
+            {
+              "text": "elem.",
+              "terminated": true,
+              "truncated": false,
+              "n_words": 1,
+              "known_words": 0,
+              "word_head_count": 0,
+              "open_char_count": 1,
+              "prompt": "quando "
+            }
+          ]
+        },
+        "trie": {
+          "word_count": 93,
+          "known_word_count": 91,
+          "lexical_rate": 0.978494623655914,
+          "word_repeat_rate": 0.07526881720430112,
+          "repeated_bigram_rate": 0.0,
+          "terminated_count": 0,
+          "truncated_count": 5,
+          "word_head_count": 0,
+          "open_char_count": 0,
+          "samples": [
+            {
+              "text": "misse a quer pois e abigeato deixação porre a for achocolatar postre timaca fescenino éritron haver meu onolatria num de",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 20,
+              "known_words": 20,
+              "word_head_count": 0,
+              "open_char_count": 0,
+              "prompt": "hoje "
+            },
+            {
+              "text": "muito se pariseta velharaco isidora combarim o perto naftina oste ndando o taubateense e nos estasiado friagem e coipilo",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 19,
+              "known_words": 19,
+              "word_head_count": 0,
+              "open_char_count": 0,
+              "prompt": "o "
+            },
+            {
+              "text": "vente a lula do cossa adestrador montoso partasanada dosologia dentoma de dosselar futon dessobraçar a eferente a togado",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 18,
+              "known_words": 18,
+              "word_head_count": 0,
+              "open_char_count": 0,
+              "prompt": "a "
+            },
+            {
+              "text": "dedo e ifol asofia dossel oste casso porencefalia deiscente tom mobelha e toinha parental semostrar derencéfalo dador ro",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 18,
+              "known_words": 17,
+              "word_head_count": 0,
+              "open_char_count": 0,
+              "prompt": "eu "
+            },
+            {
+              "text": "elegendo e descogotar a como minhoneta destrancar donoso amelo e lente vissarga questor prelista dor chanta inosite deis",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 18,
+              "known_words": 17,
+              "word_head_count": 0,
+              "open_char_count": 0,
+              "prompt": "quando "
+            }
+          ]
+        }
+      },
+      "seconds": 326.6422426700592
+    },
+    {
+      "seed": 33,
+      "condition": "word_aux_0.5",
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_char_loss": 2.8228861487726253,
+          "train_char_acc": 0.22738000698480915,
+          "train_syl_loss": 3.4599244168978043,
+          "train_bound_loss": 0.457299993418111,
+          "train_loss": 7.991664331954955,
+          "train_word_loss": 5.218172198264936,
+          "train_word_acc": 0.05770864649369322
+        },
+        {
+          "epoch": 2,
+          "train_char_loss": 2.302820085340274,
+          "train_char_acc": 0.33902573034632644,
+          "train_syl_loss": 2.731605157364595,
+          "train_bound_loss": 0.2942020539368965,
+          "train_loss": 6.801379560250195,
+          "train_word_loss": 4.997372736865231,
+          "train_word_acc": 0.0797115656928741
+        },
+        {
+          "epoch": 3,
+          "train_char_loss": 2.1542331111193294,
+          "train_char_acc": 0.3736783918033042,
+          "train_syl_loss": 2.3089687860365378,
+          "train_bound_loss": 0.2597646186533124,
+          "train_loss": 6.234599188064091,
+          "train_word_loss": 4.773443862118677,
+          "train_word_acc": 0.09729211598370477
+        },
+        {
+          "epoch": 4,
+          "train_char_loss": 2.0815149926899488,
+          "train_char_acc": 0.3930000645093839,
+          "train_syl_loss": 2.0827277356600087,
+          "train_bound_loss": 0.2405462265855607,
+          "train_loss": 5.92198035855377,
+          "train_word_loss": 4.621405017025493,
+          "train_word_acc": 0.10313051434546762
+        },
+        {
+          "epoch": 5,
+          "train_char_loss": 2.0347332822196402,
+          "train_char_acc": 0.4047941594538502,
+          "train_syl_loss": 1.943005667274537,
+          "train_bound_loss": 0.22615532166888128,
+          "train_loss": 5.72609435382123,
+          "train_word_loss": 4.527059503383819,
+          "train_word_acc": 0.10779251900747228,
+          "val_char_loss": 2.0747297544902676,
+          "val_char_acc": 0.4020516528190966,
+          "val_syl_loss": 1.9108982167663677,
+          "val_bound_loss": 0.22697259065803094,
+          "val_loss": 5.75961527508425,
+          "val_word_loss": 4.558887303637077,
+          "val_word_acc": 0.1043630017452007
+        }
+      ],
+      "generation": {
+        "threshold": {
+          "threshold": 0.3643845269701335,
+          "precision": 0.6027397260273972,
+          "coverage": 0.004246655031995346
+        },
+        "free": {
+          "word_count": 64,
+          "known_word_count": 8,
+          "lexical_rate": 0.125,
+          "word_repeat_rate": 0.0,
+          "repeated_bigram_rate": 0.0,
+          "terminated_count": 2,
+          "truncated_count": 3,
+          "word_head_count": 0,
+          "open_char_count": 0,
+          "samples": [
+            {
+              "prompt": "hoje ",
+              "text": "jusece deseras as im fices pondes umissa pidades.",
+              "terminated": true,
+              "truncated": false,
+              "n_words": 8,
+              "known_words": 0,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "o ",
+              "text": "muiteis as postendos naparrenterady anhe tem omentos na otemos um olalis, coit doutochon junherecotias euta ses des do t",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 19,
+              "known_words": 2,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "a ",
+              "text": "ventil.",
+              "terminated": true,
+              "truncated": false,
+              "n_words": 1,
+              "known_words": 0,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "eu ",
+              "text": "e comem as a perindessias os es atancora munstomas mantollisurdant) selindos adero em op combras dores olhodos de costot",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 19,
+              "known_words": 4,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "quando ",
+              "text": "esinte inera ras um sa lansa guisuconf deustar oches porpariatenais queussendo jálisuitesta-nos seus acamendores da demm",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 17,
+              "known_words": 2,
+              "word_head_count": 0,
+              "open_char_count": 0
+            }
+          ]
+        },
+        "hybrid": {
+          "word_count": 64,
+          "known_word_count": 8,
+          "lexical_rate": 0.125,
+          "word_repeat_rate": 0.0,
+          "repeated_bigram_rate": 0.0,
+          "terminated_count": 2,
+          "truncated_count": 3,
+          "word_head_count": 0,
+          "open_char_count": 63,
+          "samples": [
+            {
+              "text": "jusece deseras as im fices pondes umissa pidades.",
+              "terminated": true,
+              "truncated": false,
+              "n_words": 8,
+              "known_words": 0,
+              "word_head_count": 0,
+              "open_char_count": 8,
+              "prompt": "hoje "
+            },
+            {
+              "text": "muiteis as postendos naparrenterady anhe tem omentos na otemos um olalis, coit doutochon junherecotias euta ses des do t",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 19,
+              "known_words": 2,
+              "word_head_count": 0,
+              "open_char_count": 19,
+              "prompt": "o "
+            },
+            {
+              "text": "ventil.",
+              "terminated": true,
+              "truncated": false,
+              "n_words": 1,
+              "known_words": 0,
+              "word_head_count": 0,
+              "open_char_count": 1,
+              "prompt": "a "
+            },
+            {
+              "text": "e comem as a perindessias os es atancora munstomas mantollisurdant) selindos adero em op combras dores olhodos de costot",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 19,
+              "known_words": 4,
+              "word_head_count": 0,
+              "open_char_count": 19,
+              "prompt": "eu "
+            },
+            {
+              "text": "esinte inera ras um sa lansa guisuconf deustar oches porpariatenais queussendo jálisuitesta-nos seus acamendores da demm",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 17,
+              "known_words": 2,
+              "word_head_count": 0,
+              "open_char_count": 16,
+              "prompt": "quando "
+            }
+          ]
+        },
+        "trie": {
+          "word_count": 87,
+          "known_word_count": 83,
+          "lexical_rate": 0.9540229885057471,
+          "word_repeat_rate": 0.04597701149425293,
+          "repeated_bigram_rate": 0.0,
+          "terminated_count": 0,
+          "truncated_count": 5,
+          "word_head_count": 0,
+          "open_char_count": 0,
+          "samples": [
+            {
+              "text": "jusante praseodímio a gempilídeo eu torena dafnomancia postite lintel nganga demostrar stereo mavortismo o bipene num e ",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 17,
+              "known_words": 17,
+              "word_head_count": 0,
+              "open_char_count": 0,
+              "prompt": "hoje "
+            },
+            {
+              "text": "muito seara nos fiveleta possuinte aberingelado diuturnamente item e formeno questor e e nosso masto o murciano de ciran",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 19,
+              "known_words": 18,
+              "word_head_count": 0,
+              "open_char_count": 0,
+              "prompt": "o "
+            },
+            {
+              "text": "ventilador de seisavo contista vertalha e corcho profesto deus com somana doroteia ivirapema mamposteiro deiscente penda",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 16,
+              "known_words": 15,
+              "word_head_count": 0,
+              "open_char_count": 0,
+              "prompt": "a "
+            },
+            {
+              "text": "e comendador nero destocador essa de selado pronto nastia o sum o anticircunflexo ache e asimineiro desterramento costos",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 18,
+              "known_words": 17,
+              "word_head_count": 0,
+              "open_char_count": 0,
+              "prompt": "eu "
+            },
+            {
+              "text": "estio ajenil se com saariana inostensivo queixeiro restinguir isseu widdringtônia o tirete distorto a cem destoutiçado q",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 17,
+              "known_words": 16,
+              "word_head_count": 0,
+              "open_char_count": 0,
+              "prompt": "quando "
+            }
+          ]
+        }
+      },
+      "seconds": 327.5851306915283
+    },
+    {
+      "seed": 33,
+      "condition": "word_aux_1",
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_char_loss": 2.807606016322596,
+          "train_char_acc": 0.2304987020267069,
+          "train_syl_loss": 3.4369810614984946,
+          "train_bound_loss": 0.4501621165199458,
+          "train_loss": 10.539127820876226,
+          "train_word_loss": 5.18937712054229,
+          "train_word_acc": 0.06289349280003485
+        },
+        {
+          "epoch": 2,
+          "train_char_loss": 2.3002384984634863,
+          "train_char_acc": 0.3382538422011492,
+          "train_syl_loss": 2.661187360454229,
+          "train_bound_loss": 0.29112758731981575,
+          "train_loss": 9.117716898260326,
+          "train_word_loss": 4.868161216725845,
+          "train_word_acc": 0.08875236912620091
+        },
+        {
+          "epoch": 3,
+          "train_char_loss": 2.1651985871289843,
+          "train_char_acc": 0.3729888087341257,
+          "train_syl_loss": 2.237190418124498,
+          "train_bound_loss": 0.2619780591408508,
+          "train_loss": 8.428455953148609,
+          "train_word_loss": 4.619532837019529,
+          "train_word_acc": 0.10463368407293641
+        },
+        {
+          "epoch": 4,
+          "train_char_loss": 2.091947364761786,
+          "train_char_acc": 0.39196124098258917,
+          "train_syl_loss": 2.0183382256238174,
+          "train_bound_loss": 0.24426642449391953,
+          "train_loss": 8.052474229360266,
+          "train_word_loss": 4.475232684640263,
+          "train_word_acc": 0.11204060736771017
+        },
+        {
+          "epoch": 5,
+          "train_char_loss": 2.0476909591365233,
+          "train_char_acc": 0.4032414853174418,
+          "train_syl_loss": 1.8963660799704367,
+          "train_bound_loss": 0.23221138735094501,
+          "train_loss": 7.8325023622949095,
+          "train_word_loss": 4.3877860711077705,
+          "train_word_acc": 0.11790079079798706,
+          "val_char_loss": 2.0890322741831238,
+          "val_char_acc": 0.399313745244219,
+          "val_syl_loss": 1.9016058253818031,
+          "val_bound_loss": 0.24559028175161685,
+          "val_loss": 7.999849569335481,
+          "val_word_loss": 4.505034164001615,
+          "val_word_acc": 0.10866783013379872
+        }
+      ],
+      "generation": {
+        "threshold": {
+          "threshold": 0.32670261193473715,
+          "precision": 0.6013071895424836,
+          "coverage": 0.008900523560209424
+        },
+        "free": {
+          "word_count": 78,
+          "known_word_count": 22,
+          "lexical_rate": 0.28205128205128205,
+          "word_repeat_rate": 0.0641025641025641,
+          "repeated_bigram_rate": 0.0,
+          "terminated_count": 2,
+          "truncated_count": 3,
+          "word_head_count": 0,
+          "open_char_count": 0,
+          "samples": [
+            {
+              "prompt": "hoje ",
+              "text": "ostade entas podoral em eustada tesos perpim a tida es queranmentes dom a tementes es vos ellinavos entas quen dofos a m",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 22,
+              "known_words": 6,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "o ",
+              "text": "huate te sarentenhum na cormas fely am barda nepistos a tolas exciom dostiguas dosenhenhados entasso o tur ar rem mais t",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 21,
+              "known_words": 7,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "a ",
+              "text": "velicha fondemogamola.",
+              "terminated": true,
+              "truncated": false,
+              "n_words": 2,
+              "known_words": 0,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "eu ",
+              "text": "e comei as a temenhario serenhol ten no cousos des marreis, unhais eus oncuon comparado- ar compororarandos nos fades, t",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 20,
+              "known_words": 6,
+              "word_head_count": 0,
+              "open_char_count": 0
+            },
+            {
+              "prompt": "quando ",
+              "text": "es minandena que tecra nache prempos e e tos tir les, mencor win.",
+              "terminated": true,
+              "truncated": false,
+              "n_words": 13,
+              "known_words": 3,
+              "word_head_count": 0,
+              "open_char_count": 0
+            }
+          ]
+        },
+        "hybrid": {
+          "word_count": 78,
+          "known_word_count": 22,
+          "lexical_rate": 0.28205128205128205,
+          "word_repeat_rate": 0.0641025641025641,
+          "repeated_bigram_rate": 0.0,
+          "terminated_count": 2,
+          "truncated_count": 3,
+          "word_head_count": 0,
+          "open_char_count": 78,
+          "samples": [
+            {
+              "text": "ostade entas podoral em eustada tesos perpim a tida es queranmentes dom a tementes es vos ellinavos entas quen dofos a m",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 22,
+              "known_words": 6,
+              "word_head_count": 0,
+              "open_char_count": 22,
+              "prompt": "hoje "
+            },
+            {
+              "text": "huate te sarentenhum na cormas fely am barda nepistos a tolas exciom dostiguas dosenhenhados entasso o tur ar rem mais t",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 21,
+              "known_words": 7,
+              "word_head_count": 0,
+              "open_char_count": 21,
+              "prompt": "o "
+            },
+            {
+              "text": "velicha fondemogamola.",
+              "terminated": true,
+              "truncated": false,
+              "n_words": 2,
+              "known_words": 0,
+              "word_head_count": 0,
+              "open_char_count": 2,
+              "prompt": "a "
+            },
+            {
+              "text": "e comei as a temenhario serenhol ten no cousos des marreis, unhais eus oncuon comparado- ar compororarandos nos fades, t",
+              "terminated": false,
+              "truncated": true,
+              "n_words": 20,
+              "known_words": 6,
+              "word_head_count": 0,
               "open_char_count": 20,
               "prompt": "eu "
             },
