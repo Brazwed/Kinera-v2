@@ -46,5 +46,3 @@ Essa investigação foi continuada nas análises de [decodificação e estado si
 - O teste é de palavra isolada, não plausibilidade de texto corrido.
 - A taxa lexical não atribui plausibilidade contextual e penaliza saídas truncadas/derivadas que não constem literalmente no léxico.
 - A geração usa a função existente do projeto; prefixos fornecem caracteres, mas começam com estado de sílaba `<pad>`, uma diferença em relação ao estado interno que o treino observa.
-
-Pesquisa seguinte, com mais dados e seeds, medição de EOS/truncamento e variantes de decodificação: [`decoding-quality.md`](decoding-quality.md).
