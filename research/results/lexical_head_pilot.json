@@ -1,0 +1,148 @@
+{
+  "protocol": {
+    "posts": 2749,
+    "train_sentences": 5000,
+    "val_sentences": 1991,
+    "train_tokens": 75925,
+    "word_vocab_size": 512,
+    "word_vocab_train_token_coverage": 0.6045834705301284,
+    "word_vocab_val_token_coverage": 0.5893444871091608,
+    "epochs": 1,
+    "seeds": [
+      11
+    ],
+    "word_weight": 0.1,
+    "batch_size": 64,
+    "lr": 0.01,
+    "split_seed": 42,
+    "decode": {
+      "temperature": 0.8,
+      "top_k": 20,
+      "max_len": 120
+    }
+  },
+  "runs": [
+    {
+      "seed": 11,
+      "condition": "control",
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_char_loss": 2.75383713693856,
+          "train_char_acc": 0.23927865162040898,
+          "train_syl_loss": 3.4108830895865054,
+          "train_bound_loss": 0.39627053230509723,
+          "train_loss": 5.2603364593406425,
+          "train_word_loss": 6.24699476560051,
+          "train_word_acc": 0.0006753371239352548,
+          "val_char_loss": 2.3521541506292736,
+          "val_char_acc": 0.32309679866304775,
+          "val_syl_loss": 2.7102520765408205,
+          "val_bound_loss": 0.28177359348875486,
+          "val_loss": 4.333862682254473,
+          "val_word_loss": 6.244345938224701,
+          "val_word_acc": 0.0006399069226294357
+        }
+      ],
+      "generation": {
+        "word_count": 90,
+        "known_word_count": 22,
+        "lexical_rate": 0.24444444444444444,
+        "samples": [
+          {
+            "prompt": "hoje ",
+            "text": "umas na umes dinoim dorido bão dere do gunde codem dobte antel enhums jedo proris carigritumaar pom bhecor do pão pastos",
+            "n_words": 21,
+            "known_words": 4
+          },
+          {
+            "prompt": "o ",
+            "text": "dua des cor guris es querer sem upmarim numim, de exago qmas poz der queutorim pendo semue per e as sacimas.",
+            "n_words": 21,
+            "known_words": 6
+          },
+          {
+            "prompt": "a ",
+            "text": "fennana fem orpado cizecis ses edo pes ves uumirvertos sá erre pronhovãe que vegiventotel pem erentom a priltila nom deo",
+            "n_words": 20,
+            "known_words": 4
+          },
+          {
+            "prompt": "eu ",
+            "text": "pol por meribindo do col da pame tantesivas.",
+            "n_words": 8,
+            "known_words": 2
+          },
+          {
+            "prompt": "quando ",
+            "text": "pautistente brontão de mebrelacico dir itil e pe paz dolhilide dozitrirantom entuconsmarta o a ongai le conpos e eus ont",
+            "n_words": 20,
+            "known_words": 6
+          }
+        ]
+      },
+      "seconds": 71.69731736183167
+    },
+    {
+      "seed": 11,
+      "condition": "word_aux",
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_char_loss": 2.7587473567095704,
+          "train_char_acc": 0.2379439747123215,
+          "train_syl_loss": 3.4189583310542355,
+          "train_bound_loss": 0.39806033111749684,
+          "train_loss": 5.793734062714372,
+          "train_word_loss": 5.224679931944595,
+          "train_word_acc": 0.05727294512341241,
+          "val_char_loss": 2.355359956642927,
+          "val_char_acc": 0.3235708952128101,
+          "val_syl_loss": 2.7154099852432347,
+          "val_bound_loss": 0.28064695051189026,
+          "val_loss": 4.841695600267485,
+          "val_word_loss": 5.0165592809207915,
+          "val_word_acc": 0.060616637579988364
+        }
+      ],
+      "generation": {
+        "word_count": 105,
+        "known_word_count": 34,
+        "lexical_rate": 0.3238095238095238,
+        "samples": [
+          {
+            "prompt": "hoje ",
+            "text": "um sena umes dolhina sor qu vine rebar hor de quel do ue anten em vet lem listonte as, postoi rare, bilarel o pão o tãor",
+            "n_words": 26,
+            "known_words": 10
+          },
+          {
+            "prompt": "o ",
+            "text": "du de se miintonteas querer sem urilmim ntis no de verdab do poz dis remsonto es merbrinão o pem as tade outeis os ess l",
+            "n_words": 25,
+            "known_words": 8
+          },
+          {
+            "prompt": "a ",
+            "text": "e megrabinm oos do beço forres e quimonãom.tuisnê otos sum os cotom oxta rilgão fuintoten pem erentonta, tols ecam magar",
+            "n_words": 21,
+            "known_words": 5
+          },
+          {
+            "prompt": "eu ",
+            "text": "polasis os, ans oi se ilco do ho tarimisterintê or.",
+            "n_words": 10,
+            "known_words": 3
+          },
+          {
+            "prompt": "quando ",
+            "text": "pavorltere e sumeçer deli, hem e s dho loni e phandudelinnho gegrãortis orpol mhudo molis anda ong mam a inlos e eus oma",
+            "n_words": 23,
+            "known_words": 8
+          }
+        ]
+      },
+      "seconds": 71.35754919052124
+    }
+  ]
+}

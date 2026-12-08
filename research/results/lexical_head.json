@@ -1,0 +1,496 @@
+{
+  "protocol": {
+    "posts": 2749,
+    "train_sentences": 5000,
+    "val_sentences": 1991,
+    "train_tokens": 75925,
+    "word_vocab_size": 512,
+    "word_vocab_train_token_coverage": 0.6045834705301284,
+    "word_vocab_val_token_coverage": 0.5893444871091608,
+    "epochs": 2,
+    "seeds": [
+      11,
+      22,
+      33
+    ],
+    "word_weight": 0.1,
+    "batch_size": 64,
+    "lr": 0.01,
+    "split_seed": 42,
+    "decode": {
+      "temperature": 0.8,
+      "top_k": 20,
+      "max_len": 120
+    }
+  },
+  "runs": [
+    {
+      "seed": 11,
+      "condition": "control",
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_char_loss": 2.75383713693856,
+          "train_char_acc": 0.23927865162040898,
+          "train_syl_loss": 3.4108830895865054,
+          "train_bound_loss": 0.39627053230509723,
+          "train_loss": 5.2603364593406425,
+          "train_word_loss": 6.24699476560051,
+          "train_word_acc": 0.0006753371239352548,
+          "val_char_loss": 2.3521541506292736,
+          "val_char_acc": 0.32309679866304775,
+          "val_syl_loss": 2.7102520765408205,
+          "val_bound_loss": 0.28177359348875486,
+          "val_loss": 4.333862682254473,
+          "val_word_loss": 6.244345938224701,
+          "val_word_acc": 0.0006399069226294357
+        },
+        {
+          "epoch": 2,
+          "train_char_loss": 2.2050441494152246,
+          "train_char_acc": 0.3589302119689376,
+          "train_syl_loss": 2.4657415654649832,
+          "train_bound_loss": 0.260320900346206,
+          "train_loss": 4.009159515344575,
+          "train_word_loss": 6.241996503116639,
+          "train_word_acc": 0.0006099819183931334,
+          "val_char_loss": 2.159214750594496,
+          "val_char_acc": 0.3752237143094191,
+          "val_syl_loss": 2.197737268166479,
+          "val_bound_loss": 0.241471544816346,
+          "val_loss": 3.7700723017559334,
+          "val_word_loss": 6.240197951536704,
+          "val_word_acc": 0.00034904013961605586
+        }
+      ],
+      "generation": {
+        "word_count": 74,
+        "known_word_count": 15,
+        "lexical_rate": 0.20270270270270271,
+        "samples": [
+          {
+            "prompt": "hoje ",
+            "text": "tempor aumcos nonti, sundonações peler eus coitalha orta antan enguntandenhos.",
+            "n_words": 10,
+            "known_words": 0
+          },
+          {
+            "prompt": "o ",
+            "text": "cude do corcittis es queriras feusa que não ennda excor palpostá des queutos entando sinção dinde qumalecise de oumarra.",
+            "n_words": 19,
+            "known_words": 4
+          },
+          {
+            "prompt": "a ",
+            "text": "lentar inhias ques bexpentitis ementes é stuves,sentos sálhos cotte oxubas enção umescrer penchom quenados exinganpeidam",
+            "n_words": 16,
+            "known_words": 1
+          },
+          {
+            "prompt": "eu ",
+            "text": "pramos conto fidindo com falo, pas portrá quesva: enda aste andastacas estuncho heu col cortent, que cor cada de me cout",
+            "n_words": 21,
+            "known_words": 9
+          },
+          {
+            "prompt": "quando ",
+            "text": "o urmizas encotorvancaginas enquar des morgal peciduagor entancarção.",
+            "n_words": 8,
+            "known_words": 1
+          }
+        ]
+      },
+      "seconds": 141.64079642295837
+    },
+    {
+      "seed": 11,
+      "condition": "word_aux",
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_char_loss": 2.7587473567095704,
+          "train_char_acc": 0.2379439747123215,
+          "train_syl_loss": 3.4189583310542355,
+          "train_bound_loss": 0.39806033111749684,
+          "train_loss": 5.793734062714372,
+          "train_word_loss": 5.224679931944595,
+          "train_word_acc": 0.05727294512341241,
+          "val_char_loss": 2.355359956642927,
+          "val_char_acc": 0.3235708952128101,
+          "val_syl_loss": 2.7154099852432347,
+          "val_bound_loss": 0.28064695051189026,
+          "val_loss": 4.841695600267485,
+          "val_word_loss": 5.0165592809207915,
+          "val_word_acc": 0.060616637579988364
+        },
+        {
+          "epoch": 2,
+          "train_char_loss": 2.2101951493474576,
+          "train_char_acc": 0.3572618658338283,
+          "train_syl_loss": 2.471547855822031,
+          "train_bound_loss": 0.26307714836844653,
+          "train_loss": 4.520364614677091,
+          "train_word_loss": 5.0130129622762345,
+          "train_word_acc": 0.08021262226869703,
+          "val_char_loss": 2.1628721414875627,
+          "val_char_acc": 0.3743762667267189,
+          "val_syl_loss": 2.1983296207679577,
+          "val_bound_loss": 0.24533395521893736,
+          "val_loss": 4.26310221302877,
+          "val_word_loss": 4.877882987010274,
+          "val_word_acc": 0.07126236183827807
+        }
+      ],
+      "generation": {
+        "word_count": 26,
+        "known_word_count": 5,
+        "lexical_rate": 0.19230769230769232,
+        "samples": [
+          {
+            "prompt": "hoje ",
+            "text": "tempmic umestamenhe doss secyos essa ques.",
+            "n_words": 6,
+            "known_words": 1
+          },
+          {
+            "prompt": "o ",
+            "text": "cudacas antamporides rais pascoguis porarorem.",
+            "n_words": 5,
+            "known_words": 0
+          },
+          {
+            "prompt": "a ",
+            "text": "jens o onhe prof tejexmantes que serprexgrivormoçomes.",
+            "n_words": 7,
+            "known_words": 2
+          },
+          {
+            "prompt": "eu ",
+            "text": "que sundisse julim.",
+            "n_words": 3,
+            "known_words": 1
+          },
+          {
+            "prompt": "quando ",
+            "text": "ocustou prencos pélicangias ense tais.",
+            "n_words": 5,
+            "known_words": 1
+          }
+        ]
+      },
+      "seconds": 142.79724383354187
+    },
+    {
+      "seed": 22,
+      "condition": "control",
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_char_loss": 2.728802205257299,
+          "train_char_acc": 0.24375204372401552,
+          "train_syl_loss": 3.3892661169881406,
+          "train_bound_loss": 0.37590069758007644,
+          "train_loss": 5.21405869642302,
+          "train_word_loss": 6.339933041228974,
+          "train_word_acc": 0.0007406923294773762,
+          "val_char_loss": 2.3809093569372766,
+          "val_char_acc": 0.3193455097130531,
+          "val_syl_loss": 2.786375049447891,
+          "val_bound_loss": 0.2804650179908028,
+          "val_loss": 4.415511396948041,
+          "val_word_loss": 6.337527956255862,
+          "val_word_acc": 0.0011052937754508435
+        },
+        {
+          "epoch": 2,
+          "train_char_loss": 2.245175579040946,
+          "train_char_acc": 0.352279072043635,
+          "train_syl_loss": 2.576155472748957,
+          "train_bound_loss": 0.2649762925126318,
+          "train_loss": 4.127977297719004,
+          "train_word_loss": 6.341364630668438,
+          "train_word_acc": 0.0006753371239352548,
+          "val_char_loss": 2.1970003922953185,
+          "val_char_acc": 0.37231394673525264,
+          "val_syl_loss": 2.3170275626222088,
+          "val_bound_loss": 0.24555541352949833,
+          "val_loss": 3.8925863101897153,
+          "val_word_loss": 6.342179533922511,
+          "val_word_acc": 0.0011052937754508435
+        }
+      ],
+      "generation": {
+        "word_count": 70,
+        "known_word_count": 16,
+        "lexical_rate": 0.22857142857142856,
+        "samples": [
+          {
+            "prompt": "hoje ",
+            "text": "alé ver emiz.",
+            "n_words": 3,
+            "known_words": 1
+          },
+          {
+            "prompt": "o ",
+            "text": "avericar do are, mar dencirado de poncora paridina diamaração perpaira intondo ligue valino ser emacrer ofão onunsodo po",
+            "n_words": 18,
+            "known_words": 5
+          },
+          {
+            "prompt": "a ",
+            "text": "condo quera delinda dedovertercalençãa es bomecinas no derterradeaito lavor aso, mede fancara dentandarado.",
+            "n_words": 13,
+            "known_words": 3
+          },
+          {
+            "prompt": "eu ",
+            "text": "qoa não suli duefidanda quos lo e sar no divor esta mer seitracia reteris, daus umiva sostrentrias uuma eme derent vendo",
+            "n_words": 21,
+            "known_words": 5
+          },
+          {
+            "prompt": "quando ",
+            "text": "da tincorelt seviz dorar docirtivotenser derabicêm quiscor lom mespilerado a mentarraçarta não meltenca menhirterdo seve",
+            "n_words": 15,
+            "known_words": 2
+          }
+        ]
+      },
+      "seconds": 143.50617337226868
+    },
+    {
+      "seed": 22,
+      "condition": "word_aux",
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_char_loss": 2.7284628185821016,
+          "train_char_acc": 0.24478419386626982,
+          "train_syl_loss": 3.3855210671496523,
+          "train_bound_loss": 0.37799778203572676,
+          "train_loss": 5.733852128132295,
+          "train_word_loss": 5.222890289089797,
+          "train_word_acc": 0.05712044964381413,
+          "val_char_loss": 2.3748844173875874,
+          "val_char_acc": 0.3242524090030935,
+          "val_syl_loss": 2.7657511663028496,
+          "val_bound_loss": 0.28189392890842657,
+          "val_loss": 4.900008095684454,
+          "val_word_loss": 5.048778337582743,
+          "val_word_acc": 0.07417102966841187
+        },
+        {
+          "epoch": 2,
+          "train_char_loss": 2.2416327076533786,
+          "train_char_acc": 0.3529864508049214,
+          "train_syl_loss": 2.5540797766355925,
+          "train_bound_loss": 0.26414836592174873,
+          "train_loss": 4.61622499563565,
+          "train_word_loss": 5.075171089727449,
+          "train_word_acc": 0.07376424198854105,
+          "val_char_loss": 2.1992921843887347,
+          "val_char_acc": 0.370773132948525,
+          "val_syl_loss": 2.311709959018344,
+          "val_bound_loss": 0.24480239177062363,
+          "val_loss": 4.387424933660277,
+          "val_word_loss": 4.964847739766566,
+          "val_word_acc": 0.05363583478766725
+        }
+      ],
+      "generation": {
+        "word_count": 36,
+        "known_word_count": 7,
+        "lexical_rate": 0.19444444444444445,
+        "samples": [
+          {
+            "prompt": "hoje ",
+            "text": "a.hazen.",
+            "n_words": 2,
+            "known_words": 1
+          },
+          {
+            "prompt": "o ",
+            "text": "aventa samec!",
+            "n_words": 2,
+            "known_words": 0
+          },
+          {
+            "prompt": "a ",
+            "text": "condo quapeidelinha dempresteradem,: apes comeira tore certerinderaçãa atra arando alal daera derpara rem quoucuntorodo ",
+            "n_words": 14,
+            "known_words": 2
+          },
+          {
+            "prompt": "eu ",
+            "text": "sa cossestar duemeiar alodorais e sar ne esuso este omicodaso de conteres pafrodraro astivor.",
+            "n_words": 14,
+            "known_words": 3
+          },
+          {
+            "prompt": "quando ",
+            "text": "e conicoremo seviz dosera..",
+            "n_words": 4,
+            "known_words": 1
+          }
+        ]
+      },
+      "seconds": 143.53856492042542
+    },
+    {
+      "seed": 33,
+      "condition": "control",
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_char_loss": 2.7997538087368325,
+          "train_char_acc": 0.23079010648497264,
+          "train_syl_loss": 3.4593580197876186,
+          "train_bound_loss": 0.4401498511207956,
+          "train_loss": 5.353349377924403,
+          "train_word_loss": 6.306900620186802,
+          "train_word_acc": 0.0018517308236934405,
+          "val_char_loss": 2.4372302315559344,
+          "val_char_acc": 0.3140297021488426,
+          "val_syl_loss": 2.8995436825028573,
+          "val_bound_loss": 0.30947591022797943,
+          "val_loss": 4.559753582376327,
+          "val_word_loss": 6.319638348809553,
+          "val_word_acc": 0.0014543339150668994
+        },
+        {
+          "epoch": 2,
+          "train_char_loss": 2.3132516591149246,
+          "train_char_acc": 0.3316116001219005,
+          "train_syl_loss": 2.7538906352758312,
+          "train_bound_loss": 0.28834994386674,
+          "train_loss": 4.32748008696803,
+          "train_word_loss": 6.318561522303337,
+          "train_word_acc": 0.0020695815088338453,
+          "val_char_loss": 2.2701794903897636,
+          "val_char_acc": 0.3473883206314966,
+          "val_syl_loss": 2.517819617475297,
+          "val_bound_loss": 0.26767195939331834,
+          "val_loss": 4.112954810440467,
+          "val_word_loss": 6.309889327617507,
+          "val_word_acc": 0.0008144269924374636
+        }
+      ],
+      "generation": {
+        "word_count": 61,
+        "known_word_count": 7,
+        "lexical_rate": 0.11475409836065574,
+        "samples": [
+          {
+            "prompt": "hoje ",
+            "text": "mes cochos pare pom ale etis deitetis.",
+            "n_words": 7,
+            "known_words": 0
+          },
+          {
+            "prompt": "o ",
+            "text": "is umata pargis emês ode stintho, é condas das nossore des coreum ol dos, codo dos, condantos ntasshas fro comendances t",
+            "n_words": 21,
+            "known_words": 2
+          },
+          {
+            "prompt": "a ",
+            "text": "vemade antegado cos as metita sêm sentãodo os fidoss dos dels sadepos ali dompo.",
+            "n_words": 14,
+            "known_words": 1
+          },
+          {
+            "prompt": "eu ",
+            "text": "da.",
+            "n_words": 1,
+            "known_words": 0
+          },
+          {
+            "prompt": "quando ",
+            "text": "dofis bem nhas o teco ar gendos exes fagatitas pam ses megre untam os curpolis mos, ves pra.",
+            "n_words": 18,
+            "known_words": 4
+          }
+        ]
+      },
+      "seconds": 143.77866792678833
+    },
+    {
+      "seed": 33,
+      "condition": "word_aux",
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_char_loss": 2.791106776093465,
+          "train_char_acc": 0.23263863400267382,
+          "train_syl_loss": 3.444782771996029,
+          "train_bound_loss": 0.43495721275724725,
+          "train_loss": 5.856804004060388,
+          "train_word_loss": 5.2375726485131295,
+          "train_word_acc": 0.055159793477550484,
+          "val_char_loss": 2.4178208478200283,
+          "val_char_acc": 0.32057816074243517,
+          "val_syl_loss": 2.8789238058082214,
+          "val_bound_loss": 0.303592372540329,
+          "val_loss": 5.031154111896325,
+          "val_word_loss": 5.073761328391256,
+          "val_word_acc": 0.047934845840605006
+        },
+        {
+          "epoch": 2,
+          "train_char_loss": 2.29622280397125,
+          "train_char_acc": 0.3357557719215121,
+          "train_syl_loss": 2.737991876720888,
+          "train_bound_loss": 0.28499758478697956,
+          "train_loss": 4.81013231726526,
+          "train_word_loss": 5.11928771080466,
+          "train_word_acc": 0.06489771910332658,
+          "val_char_loss": 2.2566801212612626,
+          "val_char_acc": 0.34814094890424435,
+          "val_syl_loss": 2.5197739246518847,
+          "val_bound_loss": 0.26613845861908275,
+          "val_loss": 4.600845240167967,
+          "val_word_loss": 5.007903343220983,
+          "val_word_acc": 0.05799883653286795
+        }
+      ],
+      "generation": {
+        "word_count": 36,
+        "known_word_count": 8,
+        "lexical_rate": 0.2222222222222222,
+        "samples": [
+          {
+            "prompt": "hoje ",
+            "text": "nos chalso ras arii ade euntie dretitis, pida es a almeresar pontivado.",
+            "n_words": 12,
+            "known_words": 4
+          },
+          {
+            "prompt": "o ",
+            "text": "mraço sa pares.",
+            "n_words": 3,
+            "known_words": 0
+          },
+          {
+            "prompt": "a ",
+            "text": "vem em alra des cos ana.",
+            "n_words": 6,
+            "known_words": 1
+          },
+          {
+            "prompt": "eu ",
+            "text": "da sal far.",
+            "n_words": 3,
+            "known_words": 1
+          },
+          {
+            "prompt": "quando ",
+            "text": "es ire menteco pas as ande idereitas malas tes pando quencor tencinstecêrshent.",
+            "n_words": 12,
+            "known_words": 2
+          }
+        ]
+      },
+      "seconds": 141.666823387146
+    }
+  ]
+}
