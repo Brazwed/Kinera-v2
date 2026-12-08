@@ -632,3 +632,63 @@ def test_split_words_rejects_nonpositive():
     for n_train, n_val in ((0, 10), (10, 0), (-1, 10), (10, -1)):
         with pytest.raises(ValueError):
             split_words(words, n_train=n_train, n_val=n_val, seed=42)
+
+
+def _load_script(name):
+    """Carrega um script de treino como módulo, sem correr o main."""
+    import importlib.util
+
+    path = Path(__file__).resolve().parent.parent / "scripts" / name
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_train_rnn_n_train_zero_reaches_split_words():
+    """Revisão PR #2 (follow-up): --n-train 0 não pode ser ignorado
+    silenciosamente. Antes, `args.n_train or default` trocava o 0
+    pelo dataset completo; agora o 0 chega ao split_words e é
+    rejeitado com ValueError."""
+    train_rnn = _load_script("train_rnn.py")
+    with pytest.raises(ValueError):
+        train_rnn.main(["--n-train", "0", "--epochs", "1"])
+
+
+def test_resume_compat_rejects_mismatch():
+    """Revisão PR #2 (follow-up): o resume REJEITA batch_size ou
+    pesos da loss diferentes dos do checkpoint, em vez de só avisar.
+    Checkpoints v1 (sem esses campos) e configurações iguais passam."""
+    for name in ("train_rnn.py", "train_text_rnn.py", "train.py"):
+        mod = _load_script(name)
+        check = mod._resume_compat_error
+        assert check({}, 64, (1.0, 0.7, 0.3)) is None
+        # v1: sem batch_size/pesos guardados, nada a rejeitar.
+        assert check({"epochs_done": 1}, 32, (1.0, 0.3, 0.3)) is None
+        # Iguais: passa.
+        state = {"batch_size": 64, "weights": [1.0, 0.7, 0.3]}
+        assert check(state, 64, (1.0, 0.7, 0.3)) is None
+        # batch_size diferente: rejeita.
+        err = check(state, 32, (1.0, 0.7, 0.3))
+        assert err is not None and "batch_size" in err
+        # Pesos diferentes: rejeita.
+        err = check(state, 64, (1.0, 0.3, 0.3))
+        assert err is not None and "pesos" in err
+
+
+def test_train_rnn_resume_rejects_mismatch_end_to_end(tmp_path):
+    """O resume pelo script recusa mesmo: treina 1 época com 1k
+    palavras, guarda o checkpoint e tenta retomar com batch_size e
+    com peso de sílaba diferentes — as duas têm de sair com erro."""
+    train_rnn = _load_script("train_rnn.py")
+    ckpt = tmp_path / "rnn.json"
+    rc = train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                         "--save", str(ckpt)])
+    assert rc == 0
+    assert ckpt.exists()
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt),
+                           "--batch-size", "32"]) == 1
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt),
+                           "--syl-weight", "0.3"]) == 1

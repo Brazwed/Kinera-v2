@@ -55,6 +55,27 @@ def _samples(model, char_vocab, syl_vocab, seed=0, temperature=0.8,
             for i, p in enumerate(PROMPTS)]
 
 
+def _resume_compat_error(state, batch_size, weights=None):
+    """Devolve uma mensagem de erro se o checkpoint foi treinado com
+    batch_size ou pesos da loss diferentes dos pedidos, ou None se for
+    compatível. Um resume com outra ordem de lotes ou outro objetivo
+    não seria uma retomada exata. Checkpoints v1 não guardam estes
+    campos — nesse caso não há nada a rejeitar."""
+    if state.get("batch_size") is not None \
+            and state["batch_size"] != batch_size:
+        return (f"o checkpoint foi treinado com batch_size "
+                f"{state['batch_size']}, esta corrida usa {batch_size}; "
+                f"a ordem dos lotes muda e o resume deixa de ser exato. "
+                f"Use --batch-size {state['batch_size']} para retomar.")
+    if weights is not None and state.get("weights") is not None \
+            and tuple(state["weights"]) != weights:
+        return (f"o checkpoint foi treinado com pesos "
+                f"{tuple(state['weights'])}, esta corrida usa {weights}; "
+                f"a loss de treino/validação muda e o resume deixa de "
+                f"ser exato.")
+    return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Treina a RNN do Kinera v2.")
     ap.add_argument("--epochs", type=int, default=2)
@@ -84,7 +105,8 @@ def main(argv=None):
         return 1
     words = load_words(RAW_CSV)
     print(f"Palavras únicas carregadas: {len(words)}")
-    n_train = args.n_train or (len(words) - args.n_val)
+    n_train = (args.n_train if args.n_train is not None
+               else len(words) - args.n_val)
     # Split PRIMEIRO, vocab SÓ do treino (issue #3 / PR #4): a
     # validação não deve influenciar as classes de char/sílaba nem o
     # corte das 800 sílabas mais frequentes.
@@ -151,19 +173,11 @@ def main(argv=None):
             print(f"AVISO: --lr {args.lr} ignorado — o checkpoint "
                   f"guardou lr {optimizer.lr}; o resume usa o lr "
                   f"guardado.", file=sys.stderr)
-    if state.get("batch_size") is not None \
-            and state["batch_size"] != args.batch_size:
-        print(f"AVISO: o checkpoint foi treinado com batch_size "
-              f"{state['batch_size']}, esta corrida usa "
-              f"{args.batch_size}; a ordem dos lotes muda e o resume "
-              f"deixa de ser exato.", file=sys.stderr)
     weights = (1.0, args.syl_weight, 0.3)
-    if state.get("weights") is not None \
-            and tuple(state["weights"]) != weights:
-        print(f"AVISO: o checkpoint foi treinado com pesos "
-              f"{tuple(state['weights'])}, esta corrida usa {weights}; "
-              f"a loss de validação é medida com os pesos atuais.",
-              file=sys.stderr)
+    compat_err = _resume_compat_error(state, args.batch_size, weights)
+    if compat_err is not None:
+        print(f"ERRO: {compat_err}", file=sys.stderr)
+        return 1
     if state.get("rng_state") is not None:
         try:
             rng = nn.restore_rng(state["rng_state"])
