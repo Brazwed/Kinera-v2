@@ -403,6 +403,38 @@ def test_text_filter_keeps_portuguese_drops_foreign(tmp_path):
     assert "computador" in posts[0]
 
 
+def test_canarim_qa_loader_keeps_question_and_answer_together(tmp_path):
+    """Piloto pergunta-resposta: cada exemplo vira UM texto com a
+    pergunta e a resposta juntas, no formato
+    "pergunta: ... resposta: ..."; exemplos sem output ficam de
+    fora; textos longos são truncados mas mantêm a transição."""
+    import json
+
+    from kinera.text_data import load_canarim_qa
+
+    path = tmp_path / "qa.jsonl"
+    rows = [
+        {"instruction": "Quais são as três cores primárias?",
+         "input": "", "output": "Vermelho, azul e amarelo."},
+        {"instruction": "Identifique o estranho.",
+         "input": "Twitter, Instagram, Telegrama",
+         "output": "Telegrama"},
+        {"instruction": "Sem resposta", "input": "", "output": ""},
+    ]
+    with open(path, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    texts = load_canarim_qa(path)
+    assert len(texts) == 2
+    assert texts[0].startswith("pergunta: quais são as três cores")
+    assert "resposta: vermelho, azul e amarelo" in texts[0]
+    assert "twitter, instagram, telegrama" in texts[1]
+    assert texts[1].endswith("resposta: telegrama")
+    long_texts = load_canarim_qa(path, max_len=30)
+    assert len(long_texts[0]) == 30
+    assert long_texts[0].startswith("pergunta:")
+
+
 def test_rnn_syl_weight_zeroes_syllable_grad():
     """Ponto 4: peso 0.0 da sílaba zera o gradiente do head de sílaba
     (a loss de sílaba deixa de influenciar o treino); train_model

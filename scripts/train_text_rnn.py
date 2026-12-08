@@ -43,6 +43,7 @@ from kinera.text_data import (  # noqa: E402
     build_text_sequences,
     load_blogset,
     load_canarim_outputs,
+    load_canarim_qa,
     split_sentences,
     split_texts,
     text_vocab,
@@ -51,6 +52,8 @@ from kinera.text_data import (  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 BLOGSET_CSV = ROOT / "data" / "raw" / "blogset" / "blogsetbr-exemplos.csv"
 CANARIM_JSONL = ROOT / "data" / "raw" / "canarim" / "canarim-outputs.jsonl"
+CANARIM_QA_JSONL = (ROOT / "data" / "raw" / "canarim"
+                    / "canarim-instruct-5000.jsonl")
 SYL_CSV = ROOT / "data" / "raw" / "silabas_pt" / "syls.csv"
 
 PROMPTS = ["o ", "a ", "o computador ", "hoje ", "eu "]
@@ -139,9 +142,11 @@ def _saved_weights_error(weights):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Treina a RNN em texto corrido.")
     ap.add_argument("--epochs", type=int, default=2)
-    ap.add_argument("--source", choices=["blogset", "canarim"],
+    ap.add_argument("--source", choices=["blogset", "canarim",
+                                          "canarim-qa"],
                     default="blogset",
-                    help="Fonte do texto corrido (canarim é secundária).")
+                    help="Fonte do texto corrido (canarim é secundária; "
+                         "canarim-qa é o piloto pergunta-resposta).")
     ap.add_argument("--csv", type=Path, default=BLOGSET_CSV,
                     help="CSV do BlogSet-BR a usar (omissão: a amostra "
                          "blogsetbr-exemplos.csv).")  # noqa: E501
@@ -223,6 +228,13 @@ def main(argv=None):
             return 1
         posts = load_canarim_outputs(CANARIM_JSONL)
         source_name = "Canarim-Instruct-PTBR (só outputs)"
+    elif args.source == "canarim-qa":
+        if not CANARIM_QA_JSONL.exists():
+            print(f"ERRO: {CANARIM_QA_JSONL} não existe.", file=sys.stderr)
+            return 1
+        posts = load_canarim_qa(CANARIM_QA_JSONL)
+        source_name = ("Canarim-Instruct-PTBR (pergunta-resposta, "
+                       "piloto)")
     else:
         if not args.csv.exists():
             print(f"ERRO: {args.csv} não existe.", file=sys.stderr)
@@ -237,8 +249,15 @@ def main(argv=None):
     print(f"Posts carregados: {len(posts)}")
     train_posts, val_posts = split_texts(posts, n_val=args.n_val_posts,
                                          seed=args.seed)
-    train_sentences = [s for p in train_posts for s in split_sentences(p)]
-    val_sentences = [s for p in val_posts for s in split_sentences(p)]
+    if args.source == "canarim-qa":
+        # Piloto pergunta-resposta: cada exemplo é UMA sequência
+        # (pergunta -> resposta juntas). Partir em frases destruía
+        # a estrutura que o piloto quer testar.
+        train_sentences = list(train_posts)
+        val_sentences = list(val_posts)
+    else:
+        train_sentences = [s for p in train_posts for s in split_sentences(p)]
+        val_sentences = [s for p in val_posts for s in split_sentences(p)]
     if args.n_train:
         train_sentences = train_sentences[:args.n_train]
     # Identidade do conjunto de treino (revisão PR #2): o fingerprint

@@ -42,6 +42,7 @@ __all__ = [
     "is_portuguese",
     "load_blogset",
     "load_canarim_outputs",
+    "load_canarim_qa",
     "split_sentences",
     "split_texts",
     "build_text_sequences",
@@ -157,6 +158,48 @@ def load_canarim_outputs(jsonl_path):
             cleaned = clean_text(output)
             if cleaned and is_portuguese(cleaned):
                 texts.append(cleaned)
+    return texts
+
+
+def load_canarim_qa(jsonl_path, max_len=300):
+    """Lê canarim-instruct-*.jsonl (um {"instruction", "input",
+    "output"} por linha) -> lista de textos pergunta-resposta.
+
+    Formato exato de cada exemplo (depois de clean_text, que põe
+    tudo em minúsculas e junta as linhas):
+        "pergunta: <instruction> <input> resposta: <output>"
+    O `input` só entra quando não está vazio. Exemplos sem output
+    ficam de fora. Cada exemplo é UM texto (uma sequência de
+    treino): a pergunta e a resposta têm de ficar juntas, com o
+    estado da RNN carregado da pergunta para a resposta — é esse
+    o ponto do piloto pergunta-resposta. Por isso o texto é
+    truncado a `max_len` caracteres (o corte pode cair a meio de
+    uma palavra, no fim de respostas longas); a transição
+    pergunta -> resposta está sempre presente. O filtro de escrita
+    latina (is_portuguese) aplica-se como no BlogSet.
+    """
+    import json
+
+    texts = []
+    with open(jsonl_path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            output = (row.get("output") or "").strip()
+            if not output:
+                continue
+            question = (row.get("instruction") or "").strip()
+            extra = (row.get("input") or "").strip()
+            if extra:
+                question = f"{question} {extra}".strip()
+            if not question:
+                continue
+            raw = f"Pergunta: {question}\nResposta: {output}"
+            cleaned = clean_text(raw)
+            if cleaned and is_portuguese(cleaned):
+                texts.append(cleaned[:max_len])
     return texts
 
 
