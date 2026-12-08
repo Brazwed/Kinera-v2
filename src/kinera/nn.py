@@ -21,6 +21,8 @@ __all__ = [
     "sigmoid",
     "binary_cross_entropy",
     "Adam",
+    "rng_state_dict",
+    "restore_rng",
 ]
 
 
@@ -155,3 +157,96 @@ class Adam:
     def zero_grad(self):
         for _, g in self.params:
             g[:] = 0.0
+
+    def state_dict(self):
+        """Estado do otimizador, serializável em JSON: passo t, as
+        estimativas m/v por parâmetro, na ordem de params(), e os
+        hiperparâmetros (lr, betas, eps) — sem eles o resume usava o
+        --lr da linha de comandos e deixava de ser uma retomada
+        exata quando o lr mudava."""
+        return {"t": int(self.t),
+                "lr": float(self.lr),
+                "beta1": float(self.beta1),
+                "beta2": float(self.beta2),
+                "eps": float(self.eps),
+                "m": [a.tolist() for a in self.m],
+                "v": [a.tolist() for a in self.v]}
+
+    def load_state_dict(self, state):
+        """Repõe o estado guardado por state_dict(), incluindo o lr
+        (e betas/eps) quando o checkpoint os traz — checkpoints
+        antigos, sem esses campos, mantêm o lr atual, como antes.
+        Levanta ValueError se o estado não bater com estes
+        parâmetros (nº de parâmetros, shapes ou lr inválido)."""
+        if not isinstance(state, dict):
+            raise ValueError("estado do Adam inválido: não é um dict")
+        m = state.get("m")
+        v = state.get("v")
+        t = state.get("t")
+        if (not isinstance(m, list) or not isinstance(v, list)
+                or len(m) != len(self.params)
+                or len(v) != len(self.params)
+                or not isinstance(t, int) or t < 0):
+            raise ValueError(
+                "estado do Adam inválido: nº de parâmetros ou passo "
+                "não batem com o otimizador")
+        lr = state.get("lr")
+        if lr is not None:
+            if (not isinstance(lr, (int, float)) or isinstance(lr, bool)
+                    or lr <= 0):
+                raise ValueError(
+                    f"estado do Adam inválido: lr {lr!r} não é positivo")
+            self.lr = float(lr)
+        for name in ("beta1", "beta2", "eps"):
+            val = state.get(name)
+            if val is not None:
+                if (not isinstance(val, (int, float))
+                        or isinstance(val, bool) or val <= 0
+                        or (name != "eps" and val >= 1)):
+                    raise ValueError(
+                        f"estado do Adam inválido: {name} {val!r}")
+                setattr(self, name, float(val))
+        for i, (p, _) in enumerate(self.params):
+            ma = np.array(m[i], dtype=float)
+            va = np.array(v[i], dtype=float)
+            if ma.shape != p.shape or va.shape != p.shape:
+                raise ValueError(
+                    f"estado do Adam inválido: shape de m/v do "
+                    f"parâmetro {i} não bate ({ma.shape} != {p.shape})")
+            self.m[i][:] = ma
+            self.v[i][:] = va
+        self.t = t
+
+
+def _to_jsonable(obj):
+    """Converte ints/arrays do estado do RNG para tipos JSON."""
+    if isinstance(obj, dict):
+        return {k: _to_jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_to_jsonable(v) for v in obj]
+    if isinstance(obj, (np.integer,)):
+        return int(obj)
+    if isinstance(obj, np.ndarray):
+        return obj.tolist()
+    return obj
+
+
+def rng_state_dict(rng):
+    """Estado do gerador aleatório, serializável em JSON.
+
+    Sem isto o resume não é exato: train_epoch embaralha os lotes
+    com este RNG, e recriá-lo da seed repetiria a ordem da época 1
+    em vez de continuar de onde a época anterior parou.
+    """
+    return _to_jsonable(rng.bit_generator.state)
+
+
+def restore_rng(state):
+    """Repõe um RNG a partir de rng_state_dict(). Levanta ValueError
+    se o estado for inválido."""
+    try:
+        rng = np.random.default_rng(0)
+        rng.bit_generator.state = state
+    except Exception as exc:
+        raise ValueError(f"estado do RNG inválido: {exc}") from exc
+    return rng

@@ -1,13 +1,18 @@
 """Checkpoint em JSON versionado: salva e carrega o modelo.
 
-Formato: {"format": "kinera.v2.checkpoint", "version": 1, "config": {...},
-"params": [[...], ...], "training_state": {...}, "metadata": {...}}
+Formato: {"format": "kinera.v2.checkpoint", "version": 2, "config": {...},
+"params": [[...], ...], "optimizer_state": {...}, "rng_state": {...},
+"training_state": {...}, "metadata": {...}}
 
-O carregamento é fail-closed: versão errada, config diferente ou
-shape de parâmetro diferente rejeitam o arquivo, em vez de carregar
-um modelo silenciosamente errado. A escrita é atómica (ficheiro
-temporário + os.replace). Os vocabs vão no config, com o SHA256 deles,
-para o modelo carregado nunca trocar de vocab sem avisar.
+A versão 2 guarda o estado do Adam (m/v/t) e do RNG no checkpoint,
+para o resume continuar exatamente onde o treino parou. A versão 1
+(sem esses campos) continua a carregar — nesse caso o Adam e o RNG
+recomeçam do zero, como antes. O carregamento é fail-closed: versão
+errada, config diferente ou shape de parâmetro diferente rejeitam o
+arquivo, em vez de carregar um modelo silenciosamente errado. A
+escrita é atómica (ficheiro temporário + os.replace). Os vocabs vão
+no config, com o SHA256 deles, para o modelo carregado nunca trocar
+de vocab sem avisar.
 """
 
 import hashlib
@@ -21,7 +26,8 @@ import numpy as np
 __all__ = ["save_checkpoint", "load_checkpoint", "vocab_sha256"]
 
 FORMAT = "kinera.v2.checkpoint"
-VERSION = 1
+VERSION = 2
+SUPPORTED_VERSIONS = (1, 2)
 
 
 def vocab_sha256(vocab):
@@ -33,8 +39,13 @@ def vocab_sha256(vocab):
 
 
 def save_checkpoint(model, char_vocab, syl_vocab, path, training_state=None,
-                    metadata=None):
-    """Guarda o modelo em JSON. `model` é um HybridModel."""
+                    metadata=None, optimizer_state=None, rng_state=None):
+    """Guarda o modelo em JSON. `model` é um HybridModel.
+
+    optimizer_state/rng_state (de nn.Adam.state_dict() e
+    nn.rng_state_dict()) são opcionais: sem eles o checkpoint é
+    como o da v1 — carrega, mas o resume recomeça o Adam e o RNG.
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
@@ -46,6 +57,8 @@ def save_checkpoint(model, char_vocab, syl_vocab, path, training_state=None,
                    "char_vocab_sha256": vocab_sha256(char_vocab),
                    "syl_vocab_sha256": vocab_sha256(syl_vocab)},
         "params": [p.tolist() for p in model.get_params()],
+        "optimizer_state": optimizer_state,
+        "rng_state": rng_state,
         "training_state": training_state or {},
         "metadata": metadata or {},
     }
@@ -69,7 +82,7 @@ def load_checkpoint(path, model_cls):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if data.get("format") != FORMAT:
         raise ValueError(f"formato inválido: {data.get('format')!r}")
-    if data.get("version") != VERSION:
+    if data.get("version") not in SUPPORTED_VERSIONS:
         raise ValueError(f"versão inválida: {data.get('version')!r}")
     config = data["config"]
     char_vocab = config["char_vocab"]
@@ -90,5 +103,12 @@ def load_checkpoint(path, model_cls):
         if got.shape != want.shape:
             raise ValueError(f"shape de parâmetro diferente: {got.shape} != {want.shape}")
     model.set_params(params)
-    return (model, char_vocab, syl_vocab,
-            data.get("training_state", {}), data.get("metadata", {}))
+    # O estado do Adam/RNG (v2) volta dentro do training_state, para
+    # a assinatura não mudar; checkpoints v1 não o têm (None) e o
+    # chamador recomeça o Adam/RNG como antes.
+    state = dict(data.get("training_state", {}))
+    if data.get("optimizer_state") is not None:
+        state["optimizer_state"] = data["optimizer_state"]
+    if data.get("rng_state") is not None:
+        state["rng_state"] = data["rng_state"]
+    return (model, char_vocab, syl_vocab, state, data.get("metadata", {}))

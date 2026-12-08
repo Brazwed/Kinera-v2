@@ -49,12 +49,22 @@ def evaluate(model, examples, batch_size=256):
 
 
 def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
-                seed=0, verbose=True):
-    """Treina e devolve o histórico por época (lista de dicts)."""
-    rng = np.random.default_rng(seed)
-    optimizer = nn.Adam(model.params(), lr=lr)
+                seed=0, verbose=True, optimizer=None, rng=None,
+                start_epoch=0):
+    """Treina e devolve o histórico por época (lista de dicts).
+
+    optimizer/rng/start_epoch existem para o resume exato (ponto 7):
+    quem retoma passa o Adam e o RNG restaurados do checkpoint e a
+    época onde o treino parou; sem eles, cria-se um Adam e um RNG
+    novos da seed, como antes. O nº da época no histórico e no
+    relatório conta a partir de start_epoch.
+    """
+    if rng is None:
+        rng = np.random.default_rng(seed)
+    if optimizer is None:
+        optimizer = nn.Adam(model.params(), lr=lr)
     history = []
-    for epoch in range(epochs):
+    for epoch in range(start_epoch, start_epoch + epochs):
         tr = train_epoch(model, train, batch_size, optimizer, rng)
         va = evaluate(model, val)
         row = {"epoch": epoch + 1, **{f"train_{k}": v for k, v in tr.items()},
@@ -62,7 +72,7 @@ def train_model(model, train, val, epochs=2, batch_size=64, lr=0.01,
         history.append(row)
         if verbose:
             print(
-                f"época {epoch + 1}/{epochs} "
+                f"época {epoch + 1}/{start_epoch + epochs} "
                 f"train loss={tr['loss']:.4f} char={tr['char_loss']:.4f} "
                 f"acc={tr['char_acc']:.3f} | "
                 f"val loss={va['loss']:.4f} char={va['char_loss']:.4f} "
