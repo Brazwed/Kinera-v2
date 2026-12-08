@@ -23,6 +23,7 @@ várias categorias) entram uma vez só, com a primeira silabificação.
 """
 
 import csv
+import hashlib
 import json
 import re
 from collections import Counter
@@ -37,6 +38,8 @@ __all__ = [
     "encode_word",
     "build_examples",
     "split_words",
+    "dataset_fingerprint",
+    "arrays_fingerprint",
     "save_processed",
     "load_processed",
     "FALLBACK_WORDS",
@@ -44,6 +47,7 @@ __all__ = [
 
 BOS = "^"
 EOS = "$"
+UNK_CHAR = "<unk>"
 PAD_SYL = "<pad>"
 UNK_SYL = "<unk>"
 
@@ -138,12 +142,15 @@ def load_words(csv_path):
 def build_vocabs(words, max_syl=800):
     """Vocabs de char e de sílaba.
 
-    Char: todas as letras que aparecem + BOS + EOS.
+    Char: todas as letras das palavras recebidas + BOS + EOS + <unk>.
+    Quem chama tem de passar SÓ as palavras de treino (issue #3 /
+    PR #4): a validação não deve influenciar as classes nem o corte
+    das 800 sílabas. Chars da validação fora do vocab viram <unk>.
     Sílaba: as `max_syl` mais frequentes + <pad> (nenhuma sílaba completa
     ainda) + <unk> (sílaba fora do vocab).
     """
     chars = sorted({ch for w, _ in words for ch in w})
-    char_vocab = [BOS, EOS] + chars
+    char_vocab = [BOS, EOS, UNK_CHAR] + chars
     char_to_id = {c: i for i, c in enumerate(char_vocab)}
 
     freq = Counter(s for _, syls in words for s in syls)
@@ -168,13 +175,24 @@ def encode_word(word, syls, char_to_id, syl_to_id, ctx=4):
     start_set = set(starts)
 
     n = len(word)
+    unk_char_id = char_to_id.get(UNK_CHAR)
+
+    def char_id(ch):
+        if ch in char_to_id:
+            return char_to_id[ch]
+        if unk_char_id is None:
+            raise ValueError(
+                f"Caractere {ch!r} fora do vocabulário, sem token {UNK_CHAR}.")
+        return unk_char_id
+
     x_char, x_syl, y_char, y_syl, y_bound = [], [], [], [], []
     for t in range(n + 1):
         # Contexto: últimos `ctx` chars antes de t, com BOS à esquerda.
         context = []
         for k in range(ctx, 0, -1):
             idx = t - k
-            context.append(char_to_id[BOS] if idx < 0 else char_to_id[word[idx]])
+            ch = BOS if idx < 0 else word[idx]
+            context.append(char_id(ch))
         x_char.append(context)
         # Última sílaba completa antes de t.
         last = PAD_SYL
@@ -184,7 +202,7 @@ def encode_word(word, syls, char_to_id, syl_to_id, ctx=4):
         x_syl.append(syl_to_id.get(last, syl_to_id[UNK_SYL]))
         # Alvos.
         if t < n:
-            y_char.append(char_to_id[word[t]])
+            y_char.append(char_id(word[t]))
             syl_of_t = syls[[i for i, st in enumerate(starts) if st <= t][-1]]
             y_syl.append(syl_to_id.get(syl_of_t, syl_to_id[UNK_SYL]))
             y_bound.append(1 if t in start_set else 0)
@@ -221,11 +239,71 @@ def build_examples(words, char_to_id, syl_to_id, ctx=4):
 
 
 def split_words(words, n_train=1000, n_val=1000, seed=42):
-    """Embaralha com seed fixa e separa treino/validação."""
+    """Embaralha com seed fixa e separa treino/validação.
+
+    A validação é FIXA: são sempre as primeiras `n_val` palavras do
+    embaralhamento, qualquer que seja `n_train`. O treino vem a seguir,
+    de `n_val` até `n_val + n_train`. Assim, mudar o tamanho do treino
+    (1k -> 5k -> 10k) nunca muda o conjunto de validação, e os runs
+    passam a ser comparáveis no mesmo val (seed e lista de palavras
+    iguais). O split antigo fazia o contrário — treino primeiro e
+    val a seguir — e cada `n_train` gerava um val diferente.
+    """
+    if n_train <= 0 or n_val <= 0:
+        raise ValueError(
+            f"n_train ({n_train}) e n_val ({n_val}) têm de ser > 0")
+    if n_train + n_val > len(words):
+        raise ValueError(
+            f"n_train ({n_train}) + n_val ({n_val}) > palavras "
+            f"disponíveis ({len(words)})")
     rng = np.random.default_rng(seed)
     idx = rng.permutation(len(words))
     shuffled = [words[i] for i in idx]
-    return shuffled[:n_train], shuffled[n_train:n_train + n_val]
+    return shuffled[n_val:n_val + n_train], shuffled[:n_val]
+
+
+def dataset_fingerprint(items):
+    """SHA256 que identifica um conjunto de treino.
+
+    Cada item pode ser uma palavra (palavra, [sílabas]) ou uma frase
+    (str). A ordem conta: o mesmo conjunto noutra ordem dá outro
+    fingerprint — o split é determinístico (seed fixa), por isso a
+    mesma corrida reproduz sempre o mesmo valor, e mudar a seed, o
+    n_train ou a fonte muda-o. Serve para o resume validar que está
+    a retomar sobre exatamente os mesmos dados de treino (revisão
+    PR #2: sem isto, --seed ou --n-train diferentes retomavam em
+    silêncio sobre dados diferentes e o resume deixava de ser exato).
+    """
+    h = hashlib.sha256()
+    for item in items:
+        if isinstance(item, (tuple, list)):
+            h.update(str(item[0]).encode("utf-8"))
+            for part in item[1]:
+                h.update(b"|")
+                h.update(str(part).encode("utf-8"))
+        else:
+            h.update(str(item).encode("utf-8"))
+        h.update(b"\x00")
+    return h.hexdigest()
+
+
+def arrays_fingerprint(arrays):
+    """SHA256 que identifica um dataset processado (dict de arrays).
+
+    Usado pelo treino feedforward (scripts/train.py), cujo dataset
+    vem de data/processed/dataset.json: o fingerprint cobre os
+    arrays de treino (nomes, shapes, dtypes e bytes), por isso
+    retomar sobre outro dataset processado é rejeitado no resume.
+    """
+    h = hashlib.sha256()
+    for key in sorted(arrays):
+        arr = np.ascontiguousarray(arrays[key])
+        h.update(str(key).encode("utf-8"))
+        h.update(str(arr.shape).encode("utf-8"))
+        h.update(str(arr.dtype).encode("utf-8"))
+        h.update(arr.tobytes())
+        h.update(b"\x00")
+    return h.hexdigest()
 
 
 def save_processed(path, char_vocab, syl_vocab, train, val, ctx):
