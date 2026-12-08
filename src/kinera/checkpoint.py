@@ -80,22 +80,50 @@ def load_checkpoint(path, model_cls):
     """Lê e valida um checkpoint; devolve (modelo, char_vocab, syl_vocab,
     training_state, metadata). Levanta ValueError se for inválido."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("checkpoint inválido: o ficheiro não é um "
+                         "objeto JSON")
     if data.get("format") != FORMAT:
         raise ValueError(f"formato inválido: {data.get('format')!r}")
     if data.get("version") not in SUPPORTED_VERSIONS:
         raise ValueError(f"versão inválida: {data.get('version')!r}")
-    config = data["config"]
-    char_vocab = config["char_vocab"]
-    syl_vocab = config["syl_vocab"]
-    if vocab_sha256(char_vocab) != config["char_vocab_sha256"]:
+    # Revisão da main (P3): a estrutura é validada antes de aceder
+    # a ela — sem isto, um ficheiro malformado (config em falta, ou
+    # com tipos errados) dava KeyError/TypeError com traceback em
+    # vez de ValueError. JSON inválido já é ValueError
+    # (JSONDecodeError), por isso não precisa de tratamento próprio.
+    config = data.get("config")
+    if not isinstance(config, dict):
+        raise ValueError("checkpoint inválido: falta o objeto 'config'")
+    char_vocab = config.get("char_vocab")
+    syl_vocab = config.get("syl_vocab")
+    if (not isinstance(char_vocab, list)
+            or not all(isinstance(t, str) for t in char_vocab)
+            or not isinstance(syl_vocab, list)
+            or not all(isinstance(t, str) for t in syl_vocab)):
+        raise ValueError("checkpoint inválido: 'char_vocab'/'syl_vocab' "
+                         "em falta ou com tipo errado")
+    for key in ("d", "hidden", "ctx"):
+        value = config.get(key)
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise ValueError(f"checkpoint inválido: 'config.{key}' em "
+                             "falta ou com tipo errado")
+    if not isinstance(config.get("use_syllable"), bool):
+        raise ValueError("checkpoint inválido: 'config.use_syllable' em "
+                         "falta ou com tipo errado")
+    if vocab_sha256(char_vocab) != config.get("char_vocab_sha256"):
         raise ValueError("char_vocab não bate com o SHA256 do checkpoint")
-    if vocab_sha256(syl_vocab) != config["syl_vocab_sha256"]:
+    if vocab_sha256(syl_vocab) != config.get("syl_vocab_sha256"):
         raise ValueError("syl_vocab não bate com o SHA256 do checkpoint")
     model = model_cls(
         n_char=len(char_vocab), n_syl=len(syl_vocab),
         d=config["d"], hidden=config["hidden"], ctx=config["ctx"],
         use_syllable=config["use_syllable"])
-    params = [np.array(p) for p in data["params"]]
+    params = data.get("params")
+    if not isinstance(params, list):
+        raise ValueError("checkpoint inválido: 'params' em falta ou com "
+                         "tipo errado")
+    params = [np.array(p) for p in params]
     expected = model.get_params()
     if len(params) != len(expected):
         raise ValueError("número de parâmetros diferente do esperado")
@@ -106,7 +134,11 @@ def load_checkpoint(path, model_cls):
     # O estado do Adam/RNG (v2) volta dentro do training_state, para
     # a assinatura não mudar; checkpoints v1 não o têm (None) e o
     # chamador recomeça o Adam/RNG como antes.
-    state = dict(data.get("training_state", {}))
+    state = data.get("training_state", {})
+    if not isinstance(state, dict):
+        raise ValueError("checkpoint inválido: 'training_state' com tipo "
+                         "errado")
+    state = dict(state)
     if data.get("optimizer_state") is not None:
         state["optimizer_state"] = data["optimizer_state"]
     if data.get("rng_state") is not None:

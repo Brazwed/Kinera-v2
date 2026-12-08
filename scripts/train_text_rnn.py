@@ -126,6 +126,9 @@ def main(argv=None):
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--d", type=int, default=32)
+    ap.add_argument("--syl-weight", type=float, default=0.7,
+                    help="Peso do head de sílaba na loss "
+                         "(char 1.0, boundary 0.3 fixos).")
     ap.add_argument("--train-seed", type=int, default=0)
     ap.add_argument("--temperature", type=float, default=0.8,
                     help="Temperatura das amostras geradas no relatório "
@@ -150,6 +153,14 @@ def main(argv=None):
     # posterior recomeçava-a do início com pesos/Adam já atualizados.
     if args.epochs <= 0:
         print("ERRO: --epochs tem de ser > 0.", file=sys.stderr)
+        return 1
+    # Revisão da main (P3): --syl-weight negativo maximiza a loss da
+    # sílaba em silêncio, como no train_rnn.py (ver lá). O texto
+    # estava preso no peso 0.7 — o modelo de palavras achou 0.3
+    # melhor — por isso o peso passa a ser configurável, com o mesmo
+    # default 0.7.
+    if args.syl_weight < 0:
+        print("ERRO: --syl-weight tem de ser >= 0.", file=sys.stderr)
         return 1
     if args.save_every < 0:
         print("ERRO: --save-every tem de ser >= 0 (0 = desligado).",
@@ -224,8 +235,17 @@ def main(argv=None):
                                syl_dict)
 
     if args.resume:
-        (model, ck_char_vocab, ck_syl_vocab, state, _) = load_checkpoint(
-            args.resume)
+        # Revisão da main (P3): um checkpoint malformado (config em
+        # falta, tipos errados) levantava KeyError/TypeError com
+        # traceback — agora load_checkpoint levanta ValueError e aqui
+        # vira ERRO limpo + saída 1, como as outras rejeições de
+        # resume.
+        try:
+            (model, ck_char_vocab, ck_syl_vocab, state, _) = (
+                load_checkpoint(args.resume))
+        except ValueError as exc:
+            print(f"ERRO: checkpoint inválido: {exc}", file=sys.stderr)
+            return 1
         if ck_char_vocab != char_vocab or ck_syl_vocab != syl_vocab:
             print("ERRO: o checkpoint não corresponde aos vocabulários "
                   "do dataset atual.", file=sys.stderr)
@@ -279,7 +299,7 @@ def main(argv=None):
             print(f"AVISO: --lr {args.lr} ignorado — o checkpoint "
                   f"guardou lr {optimizer.lr}; o resume usa o lr "
                   f"guardado.", file=sys.stderr)
-    weights = (1.0, 0.7, 0.3)
+    weights = (1.0, args.syl_weight, 0.3)
     compat_err = _resume_compat_error(state, args.batch_size, weights,
                                       split=split)
     if compat_err is not None:
@@ -304,6 +324,8 @@ def main(argv=None):
           flush=True)
 
     t0 = time.time()
+    print(f"Loss weights: char 1.0, sílaba {args.syl_weight}, "
+          f"boundary 0.3", flush=True)
     # Checkpoint a meio da época (--save-every N): a cada N lotes
     # guarda o modelo + Adam + RNG e a posição na época (ordem de
     # lotes, lotes feitos, totais parciais) no ficheiro .mid.json.
@@ -383,10 +405,11 @@ def main(argv=None):
     report = {
         "source": source_name,
         "params": model.n_params, "hidden": model.hidden, "d": model.d,
+        "syl_weight": args.syl_weight,
         "n_train_sentences": len(train), "n_val_sentences": len(val),
         "n_train_chars": n_train_chars, "n_val_chars": n_val_chars,
         "n_char_vocab": len(char_vocab), "n_syl_vocab": len(syl_vocab),
-        "epochs": args.epochs, "lr": args.lr, "elapsed_s": elapsed,
+        "epochs": args.epochs, "lr": optimizer.lr, "elapsed_s": elapsed,
         "before": before, "after": after, "history": history,
         "samples_before": samples_before, "samples_after": samples_after,
     }

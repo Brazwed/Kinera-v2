@@ -182,8 +182,17 @@ def main(argv=None):
     print(f"Vocab: {len(char_vocab)} chars, {len(syl_vocab)} sílabas")
 
     if args.resume:
-        (model, ck_char_vocab, ck_syl_vocab, state, _) = load_checkpoint(
-            args.resume)
+        # Revisão da main (P3): um checkpoint malformado (config em
+        # falta, tipos errados) levantava KeyError/TypeError com
+        # traceback — agora load_checkpoint levanta ValueError e aqui
+        # vira ERRO limpo + saída 1, como as outras rejeições de
+        # resume.
+        try:
+            (model, ck_char_vocab, ck_syl_vocab, state, _) = (
+                load_checkpoint(args.resume))
+        except ValueError as exc:
+            print(f"ERRO: checkpoint inválido: {exc}", file=sys.stderr)
+            return 1
         # O checkpoint tem de bater com os vocabs do dataset atual
         # (PR #4): retomar um checkpoint de outro vocab mistura ids.
         if ck_char_vocab != char_vocab or ck_syl_vocab != syl_vocab:
@@ -282,7 +291,7 @@ def main(argv=None):
         "params": model.n_params, "hidden": model.hidden, "d": model.d,
         "syl_weight": args.syl_weight,
         "n_train_words": len(train), "n_val_words": len(val),
-        "epochs": args.epochs, "lr": args.lr, "elapsed_s": elapsed,
+        "epochs": args.epochs, "lr": optimizer.lr, "elapsed_s": elapsed,
         "before": before, "after": after, "history": history,
         "samples_before": samples_before, "samples_after": samples_after,
     }

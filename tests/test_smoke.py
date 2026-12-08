@@ -1322,3 +1322,238 @@ def test_build_dataset_train_only_vocab(tmp_path):
         exp_char_unk / exp_char_total if exp_char_total else 0.0)
     assert exp_syl_unk > 0  # "zx" aparece no val e não está no vocab
     assert exp_char_unk > 0  # o 'x' de "zx" também não está no vocab
+
+
+def _report_json(out):
+    """Extrai o relatório JSON do stdout de um script de treino (o
+    JSON é o último bloco impresso, a começar em "{")."""
+    import json
+
+    return json.loads(out[out.index("{\n"): ])
+
+
+def _load_train_text_rnn_with_synthetic_data(tmp_path, n_posts=12):
+    """train_text_rnn.py com CSV do BlogSet e CSV de sílabas
+    sintéticos em tmp_path — nunca lê data/raw/."""
+    import csv
+
+    mod = _load_script("train_text_rnn.py")
+    mod.SYL_CSV = _synthetic_syls_csv(tmp_path, 300)
+    blog_path = tmp_path / "blogset.csv"
+    sentences = [
+        "o computador está na casa hoje, é um dia bom.",
+        "a casa nova fica perto do rio e da escola.",
+        "o menino corre para a escola todos os dias.",
+        "a professora lê um livro novo para a turma.",
+        "o cão late quando o carteiro chega de manhã.",
+        "a chuva cai sobre o telhado da casa velha.",
+    ]
+    with open(blog_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["content"])
+        for i in range(n_posts):
+            post = sentences[i % len(sentences)] + " " + \
+                sentences[(i + 1) % len(sentences)]
+            writer.writerow([post])
+    mod.BLOGSET_CSV = blog_path
+    return mod
+
+
+def test_text_rnn_syl_weight_flag(tmp_path, capsys):
+    """Revisão da main (P3): train_text_rnn.py não tinha --syl-weight
+    — o texto estava preso no peso 0.7, mesmo com o modelo de
+    palavras a achar 0.3 melhor. A flag é igual à do train_rnn.py
+    (default 0.7, negativo rejeitado) e o peso vai para o treino e
+    para a validação, por isso a loss total do relatório usa o peso
+    pedido. Corre sobre CSVs sintéticos em tmp_path — não lê
+    data/raw/ e passa num clone limpo."""
+    mod = _load_train_text_rnn_with_synthetic_data(tmp_path)
+    # Negativo: rejeitado logo após o parse, antes de qualquer
+    # leitura de ficheiro.
+    assert mod.main(["--syl-weight", "-1"]) == 1
+    assert "--syl-weight" in capsys.readouterr().err
+    assert mod.main(["--syl-weight", "-0.5"]) == 1
+    assert "--syl-weight" in capsys.readouterr().err
+    # 0.3: corre, e o relatório regista o peso e a loss total com ele.
+    ckpt = tmp_path / "text.json"
+    assert mod.main(["--n-train", "10", "--n-val-posts", "2",
+                     "--epochs", "1", "--syl-weight", "0.3",
+                     "--save", str(ckpt)]) == 0
+    assert ckpt.exists()
+    report = _report_json(capsys.readouterr().out)
+    assert report["syl_weight"] == 0.3
+    after = report["after"]
+    expect = (after["char_loss"] + 0.3 * after["syl_loss"]
+              + 0.3 * after["bound_loss"])
+    assert abs(after["loss"] - expect) < 1e-9
+
+
+def test_report_records_restored_lr_on_resume(tmp_path, capsys):
+    """Revisão da main (P3): o relatório JSON registava "lr":
+    args.lr, mas num resume o lr efetivo é o lr restaurado do Adam
+    — o --lr é ignorado e avisado. O relatório tem de mostrar o lr
+    que treinou de facto. Cobre os três scripts de treino: treina 1
+    época com lr 0.02, retoma com --lr 0.01 e o relatório da
+    retomada tem de dizer lr 0.02. Corre sobre dados sintéticos em
+    tmp_path — não lê data/raw/ nem data/processed/."""
+    # train_rnn.py
+    train_rnn = _load_train_rnn_with_synthetic_csv(tmp_path)
+    ckpt = tmp_path / "rnn.json"
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--lr", "0.02", "--save", str(ckpt)]) == 0
+    capsys.readouterr()
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--lr", "0.01", "--resume", str(ckpt)]) == 0
+    assert _report_json(capsys.readouterr().out)["lr"] == 0.02
+    # train.py (feedforward)
+    train = _load_script("train.py")
+    data_dir = _synthetic_processed_dir(tmp_path)
+    ckpt_ff = tmp_path / "model.json"
+    assert train.main(["--data", str(data_dir), "--epochs", "1",
+                       "--lr", "0.02", "--save", str(ckpt_ff)]) == 0
+    capsys.readouterr()
+    assert train.main(["--data", str(data_dir), "--epochs", "1",
+                       "--lr", "0.01", "--resume", str(ckpt_ff)]) == 0
+    assert _report_json(capsys.readouterr().out)["lr"] == 0.02
+    # train_text_rnn.py
+    text_rnn = _load_train_text_rnn_with_synthetic_data(tmp_path)
+    ckpt_tx = tmp_path / "text.json"
+    assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                          "--epochs", "1", "--lr", "0.02",
+                          "--save", str(ckpt_tx)]) == 0
+    capsys.readouterr()
+    assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                          "--epochs", "1", "--lr", "0.01",
+                          "--resume", str(ckpt_tx)]) == 0
+    assert _report_json(capsys.readouterr().out)["lr"] == 0.02
+
+
+def _mutated_checkpoint(src, dst, mutate):
+    """Copia um checkpoint válido e aplica-lhe `mutate` (recebe o
+    dict carregado e devolve None para o escrever de volta, ou um
+    payload novo para substituir o ficheiro inteiro)."""
+    import json
+
+    data = json.loads(src.read_text(encoding="utf-8"))
+    replacement = mutate(data)
+    payload = data if replacement is None else replacement
+    dst.write_text(json.dumps(payload), encoding="utf-8")
+    return dst
+
+
+def test_load_checkpoint_rejects_malformed(tmp_path):
+    """Revisão da main (P3): load_checkpoint acedia a
+    data["config"] / config["char_vocab"] sem validar — um ficheiro
+    malformado dava KeyError/TypeError (traceback) em vez de
+    ValueError. Agora a estrutura é validada e qualquer ficheiro
+    malformado levanta ValueError com mensagem clara. Cobre os três
+    loaders; cada adulteração corre sobre uma cópia de um checkpoint
+    válido, que continua a carregar (controlo)."""
+    from kinera.rnn import RNNModel
+    from kinera.rnn import load_checkpoint as rnn_load
+    from kinera.rnn import save_checkpoint as rnn_save
+    from kinera.syllable_token import SyllableTokenModel
+    from kinera.syllable_token import load_checkpoint as syl_load
+    from kinera.syllable_token import save_checkpoint as syl_save
+
+    # Checkpoints válidos de base.
+    cv, sv, _ = _tiny_data()
+    model = HybridModel(len(cv), len(sv), d=16, hidden=32, ctx=4,
+                        seed=SEED, use_syllable=True)
+    ff_path = tmp_path / "ff.json"
+    save_checkpoint(model, cv, sv, ff_path)
+    words = list(FALLBACK_WORDS[:6])
+    cv2, _, sv2, _ = build_vocabs(words, max_syl=50)
+    rnn_model = RNNModel(len(cv2), len(sv2), d=8, hidden=6, seed=SEED)
+    rnn_path = tmp_path / "rnn.json"
+    rnn_save(rnn_model, cv2, sv2, rnn_path)
+    syl_model = SyllableTokenModel(len(sv2), d=8, hidden=6, seed=SEED)
+    syl_path = tmp_path / "syl.json"
+    syl_save(syl_model, sv2, syl_path)
+    # Controlo: os ficheiros válidos carregam.
+    load_checkpoint(ff_path, HybridModel)
+    rnn_load(rnn_path)
+    syl_load(syl_path)
+
+    def pop_config(data):
+        data.pop("config")
+
+    def config_is_string(data):
+        data["config"] = "não-é-um-dict"
+
+    def pop_vocab(data):
+        data["config"].pop("char_vocab", None)
+        data["config"].pop("token_vocab", None)
+
+    def vocab_is_string(data):
+        if "char_vocab" in data["config"]:
+            data["config"]["char_vocab"] = "abc"
+        if "token_vocab" in data["config"]:
+            data["config"]["token_vocab"] = "abc"
+
+    def params_is_string(data):
+        data["params"] = "não-é-uma-lista"
+
+    def training_state_is_list(data):
+        data["training_state"] = [1, 2]
+
+    def d_is_string(data):
+        data["config"]["d"] = "oito"
+
+    def top_level_is_list(data):
+        return [1, 2, 3]
+
+    mutations = [pop_config, config_is_string, pop_vocab,
+                 vocab_is_string, params_is_string,
+                 training_state_is_list, d_is_string, top_level_is_list]
+    loaders = [(ff_path, load_checkpoint, (HybridModel,)),
+               (rnn_path, rnn_load, ()),
+               (syl_path, syl_load, ())]
+    for src, load, extra in loaders:
+        for i, mutate in enumerate(mutations):
+            bad = tmp_path / f"bad-{src.stem}-{i}.json"
+            _mutated_checkpoint(src, bad, mutate)
+            with pytest.raises(ValueError):
+                load(bad, *extra)
+
+
+def test_train_scripts_reject_malformed_checkpoint(tmp_path, capsys):
+    """Revisão da main (P3): os scripts transformam o ValueError do
+    load_checkpoint num ERRO limpo + saída 1, no mesmo estilo das
+    outras rejeições de resume — em vez do traceback de antes.
+    Cobre os três scripts de treino: treina 1 época, adultera o
+    checkpoint (config removida) e tenta retomar. Corre sobre dados
+    sintéticos em tmp_path."""
+    # train_rnn.py
+    train_rnn = _load_train_rnn_with_synthetic_csv(tmp_path)
+    ckpt = tmp_path / "rnn.json"
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--save", str(ckpt)]) == 0
+    _mutated_checkpoint(ckpt, ckpt, lambda d: d.pop("config"))
+    assert train_rnn.main(["--n-train", "1000", "--epochs", "1",
+                           "--resume", str(ckpt)]) == 1
+    err = capsys.readouterr().err
+    assert "ERRO" in err and "checkpoint" in err
+    # train.py (feedforward)
+    train = _load_script("train.py")
+    data_dir = _synthetic_processed_dir(tmp_path)
+    ckpt_ff = tmp_path / "model.json"
+    assert train.main(["--data", str(data_dir), "--epochs", "1",
+                       "--save", str(ckpt_ff)]) == 0
+    _mutated_checkpoint(ckpt_ff, ckpt_ff, lambda d: d.pop("config"))
+    assert train.main(["--data", str(data_dir), "--epochs", "1",
+                       "--resume", str(ckpt_ff)]) == 1
+    err = capsys.readouterr().err
+    assert "ERRO" in err and "checkpoint" in err
+    # train_text_rnn.py
+    text_rnn = _load_train_text_rnn_with_synthetic_data(tmp_path)
+    ckpt_tx = tmp_path / "text.json"
+    assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                          "--epochs", "1",
+                          "--save", str(ckpt_tx)]) == 0
+    _mutated_checkpoint(ckpt_tx, ckpt_tx, lambda d: d.pop("config"))
+    assert text_rnn.main(["--n-train", "10", "--n-val-posts", "2",
+                          "--epochs", "1",
+                          "--resume", str(ckpt_tx)]) == 1
+    err = capsys.readouterr().err
+    assert "ERRO" in err and "checkpoint" in err
