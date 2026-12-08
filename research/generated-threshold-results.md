@@ -58,11 +58,21 @@ quantis fez o head escolher palavras em texto gerado. Nesta rodada, o híbrido
 melhorou claramente a **validade lexical** em relação à saída livre do mesmo
 checkpoint.
 
-Isso ainda não demonstra melhor **coerência**. Inserir palavras frequentes
-melhora a métrica do léxico, mas também repete superfícies com mais frequência,
-principalmente quando o head escolhe em metade dos inícios de palavra. A
-avaliação humana às cegas está preparada, mas ainda não foi pontuada. As notas
-serão necessárias para dizer se as saídas parecem mais coerentes para leitores.
+## Avaliação humana às cegas
+
+O usuário avaliou cinco amostras pareadas por condição, todas com o prompt
+`hoje `, sem ver o método. As notas foram de 1 (sem coerência) a 5 (coerente):
+
+| Decoder | Seeds 11, 22, 33, 44, 55 | Média / 5 |
+|---|---|---:|
+| Livre | 1, 1, 1, 1, 2 | 1,2 |
+| Híbrido, seleção-alvo 10% | 1, 1, 1, 1, 2 | 1,2 |
+| Híbrido, seleção-alvo 25% | 1, 1, 1, 1, 1 | 1,0 |
+
+Todas as notas ficaram entre 1 e 2. O híbrido de 10% empatou com a geração
+livre; o de 25% não mostrou melhora. Portanto, o aumento da validade lexical
+não se converteu em coerência percebida nesta avaliação. É um resultado
+exploratório de uma pessoa, cinco prompts pareados e uma escala ordinal curta.
 
 ## Limitações
 
@@ -74,12 +84,12 @@ serão necessárias para dizer se as saídas parecem mais coerentes para leitore
 - O vocabulário do head é fechado em 512 palavras, apesar do fallback
   caractere. O ganho pode refletir palavras frequentes e não relações
   semânticas entre elas.
-- Um avaliador humano ainda precisa pontuar a folha cega para medir coerência
-  diretamente.
+- A avaliação humana tem uma pessoa avaliadora, cinco prompts pareados e uma
+  escala curta; as diferenças pequenas não estabelecem significância.
 
 ## Próximo passo
 
-Pontuar as amostras cegas de geração livre e híbrido com limiares de 10% e 25%.
-Se a nota de coerência não subir, o próximo ajuste deve tratar repetição e
-condicionar a escolha lexical ao contexto; simplesmente aumentar a taxa de
-intervenção não resolve coerência.
+Não vale aumentar a taxa de intervenção sem mudar a seleção: isso elevou
+repetição sem melhorar as notas humanas. O próximo experimento deve condicionar
+a escolha lexical ao contexto e penalizar repetições; os limiares de 10% e 25%
+servem como pontos de comparação.

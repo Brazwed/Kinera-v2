@@ -137,5 +137,7 @@ e a taxa do léxico subiu de 25,9% na geração livre para 32,5%, 41,4% e 50,2%.
 A repetição também subiu, especialmente no limiar de 50%. Os resultados e as
 limitações estão em
 [`generated-threshold-results.md`](generated-threshold-results.md); a folha
-cega para avaliar coerência está em
+cega preenchida está em
 [`human-evaluation-generated-thresholds-blind.md`](human-evaluation-generated-thresholds-blind.md).
+As médias humanas foram 1,2/5 para livre, 1,2/5 para o híbrido de 10% e
+1,0/5 para o de 25%; o aumento lexical não melhorou a coerência percebida.
